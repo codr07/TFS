@@ -134,7 +134,7 @@ const About = () => {
         {/* Why TFS Bento Grid (2 Rectangles) */}
         <div className="gsap-fade-up" style={{ marginTop: '2rem' }}>
           <h2 className="gsap-split-text" style={{ fontSize: '2.5rem', marginBottom: '2rem', paddingLeft: '1rem' }}>Why TFS?</h2>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 'var(--spacing-sm)' }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 'var(--spacing-sm)' }}>
 
             <div className="animated-border-box hover-lift">
               <div className="glass-panel" style={{ padding: '2.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

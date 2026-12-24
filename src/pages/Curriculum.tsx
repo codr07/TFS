@@ -149,7 +149,7 @@ const Curriculum = () => {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                   gap: '1.25rem',
                   alignItems: 'stretch',
                   minHeight: '380px',
@@ -360,7 +360,7 @@ const Curriculum = () => {
                 maxWidth: '1140px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.5rem, 4vw, 3.25rem)',
                 alignItems: 'center',
               }}

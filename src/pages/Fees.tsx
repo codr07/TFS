@@ -162,7 +162,7 @@ const Fees = () => {
                 maxWidth: '1120px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.75rem, 4vw, 3.5rem)',
                 alignItems: 'center',
               }}
@@ -326,7 +326,7 @@ const Fees = () => {
                 Add songwriting or harmony composition coaching to any monthly instrument plan.
               </motion.p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.25rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1.25rem' }}>
                 {SITE_ADDON_DETAILS.map((addon, idx) => (
                   <motion.div
                     key={addon.id}

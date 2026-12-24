@@ -32,7 +32,7 @@ const Contact = () => {
             
             {/* Main Window Content */}
             <div style={{ padding: 'var(--spacing-md)' }}>
-              <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem' }}>
+              <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '2rem' }}>
                 
                 {/* Phone */}
                 <div className="glass-panel hover-lift" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>

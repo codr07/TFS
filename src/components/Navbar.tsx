@@ -114,7 +114,7 @@ const Navbar = () => {
             style={{
               color: '#f6eedc',
               fontWeight: 700,
-              fontSize: '0.84rem',
+              fontSize: 'clamp(0.72rem, 2.8vw, 0.84rem)',
               letterSpacing: '0.07em',
               whiteSpace: 'nowrap',
               overflow: 'hidden',

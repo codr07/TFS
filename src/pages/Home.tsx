@@ -468,7 +468,7 @@ const Home = () => {
                 maxWidth: '1140px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.75rem, 4vw, 4rem)',
                 alignItems: 'center',
               }}
@@ -505,7 +505,7 @@ const Home = () => {
                   transition={{ duration: 0.45, delay: 0.2 }}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))',
                     gap: '1rem',
                     paddingTop: '1.25rem',
                     borderTop: '1px solid rgba(11, 12, 16, 0.15)',
@@ -624,7 +624,7 @@ const Home = () => {
                 maxWidth: '1140px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.75rem, 4vw, 3.5rem)',
                 alignItems: 'center',
               }}

@@ -255,7 +255,7 @@ const Schedule = () => {
                 maxWidth: '1120px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.5rem, 4vw, 3.5rem)',
                 alignItems: 'center',
               }}

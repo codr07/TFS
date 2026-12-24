@@ -182,7 +182,7 @@ const Classes = () => {
                 maxWidth: '1140px',
                 width: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                 gap: 'clamp(1.75rem, 4vw, 3.75rem)',
                 alignItems: 'center',
               }}
@@ -332,7 +332,7 @@ const Classes = () => {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                   gap: 'clamp(1.25rem, 3vw, 2.5rem)',
                 }}
               >

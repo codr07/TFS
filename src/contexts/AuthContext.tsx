@@ -32,6 +32,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
+    let lastCheckedUserId: string | null = null;
 
     const loadInitialSession = async () => {
       const { data: { session }, error } = await supabase.auth.getSession();
@@ -42,10 +43,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        await fetchRole(session.user);
+      let activeSession = session;
+      if (activeSession?.user) {
+        const { data: userCheck, error: userErr } = await supabase.auth.getUser();
+        if (userErr || !userCheck?.user) {
+          const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+          if (refreshErr || !refreshed?.session?.user) {
+            console.warn('Clearing stale/invalid auth session:', userErr?.message || refreshErr?.message);
+            await supabase.auth.signOut({ scope: 'local' });
+            if (!mounted) return;
+            setSession(null);
+            setUser(null);
+            setRole(null);
+            setLoading(false);
+            return;
+          }
+          activeSession = refreshed.session;
+        }
+      }
+
+      if (!mounted) return;
+      setSession(activeSession);
+      setUser(activeSession?.user ?? null);
+      if (activeSession?.user) {
+        lastCheckedUserId = activeSession.user.id;
+        await fetchRole(activeSession.user);
       } else {
         setLoading(false);
       }
@@ -54,14 +76,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void loadInitialSession();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
+        if (event === 'INITIAL_SESSION' && lastCheckedUserId === session.user.id) {
+          return;
+        }
+        lastCheckedUserId = session.user.id;
         setLoading(true);
         // Supabase warns against making another Supabase request inside this callback.
         window.setTimeout(() => void fetchRole(session.user), 0);
       } else {
+        lastCheckedUserId = null;
         setRole(null);
         setLoading(false);
       }
@@ -83,56 +110,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resolvedRole = 'admin';
       }
 
-      // 2. Try RPC current_user_role
+      // 2. Check app_metadata / user_metadata role first (zero network overhead)
       if (!resolvedRole) {
-        try {
-          const { data: databaseRole } = await supabase.rpc('current_user_role');
-          if (databaseRole === 'admin' || databaseRole === 'student') {
-            resolvedRole = databaseRole;
-          }
-        } catch {}
-      }
-
-      // 3. Direct lookup on profiles table
-      if (!resolvedRole) {
-        try {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', currentUser.id)
-            .maybeSingle();
-          if (profile?.role === 'admin' || profile?.role === 'student') {
-            resolvedRole = profile.role;
-          }
-        } catch {}
-      }
-
-      // 4. Fallback to app_metadata role
-      if (!resolvedRole) {
-        const metadataRole = currentUser.app_metadata?.role;
+        const metadataRole = currentUser.app_metadata?.role || currentUser.user_metadata?.role;
         if (metadataRole === 'admin' || metadataRole === 'student') {
           resolvedRole = metadataRole;
         }
       }
 
-      // 5. Fallback to user_metadata role
+      // 3. Fallback to RPC current_user_role only if still unresolved
       if (!resolvedRole) {
-        const userMetaRole = currentUser.user_metadata?.role;
-        if (userMetaRole === 'admin' || userMetaRole === 'student') {
-          resolvedRole = userMetaRole;
-        }
+        try {
+          const { data: databaseRole, error } = await supabase.rpc('current_user_role');
+          if (!error && (databaseRole === 'admin' || databaseRole === 'student')) {
+            resolvedRole = databaseRole;
+          }
+        } catch {}
       }
 
-      // If user is designated admin, self-heal profiles table
-      if (resolvedRole === 'admin') {
+      // 4. Fallback to profiles table only if still unresolved
+      if (!resolvedRole) {
         try {
-          await supabase.from('profiles').upsert({
-            id: currentUser.id,
-            role: 'admin',
-            email: currentUser.email,
-            display_name: currentUser.user_metadata?.full_name || 'Admin',
-            updated_at: new Date().toISOString(),
-          });
+          const { data: profile, error } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', currentUser.id)
+            .maybeSingle();
+          if (!error && (profile?.role === 'admin' || profile?.role === 'student')) {
+            resolvedRole = profile.role;
+          }
         } catch {}
       }
 

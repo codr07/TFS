@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf';
 import type { StudentProfile, FeePaymentRecord } from './tfsData';
 
-// Helper to load image URL as base64 DataURL for jsPDF embedding
-async function loadImgDataUrl(src: string): Promise<string | null> {
+// Helper to load image URL as base64 DataURL for jsPDF embedding (optionally invert dark ink to crisp ivory for dark bg)
+async function loadImgDataUrl(src: string, invertForDarkBg = false): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -14,6 +14,22 @@ async function loadImgDataUrl(src: string): Promise<string | null> {
         const ctx = canvas.getContext('2d');
         if (!ctx) return resolve(null);
         ctx.drawImage(img, 0, 0);
+        if (invertForDarkBg) {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] > 20) {
+              // Convert dark/black ink to warm champagne-ivory (#f6eedc)
+              const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+              if (lum < 210) {
+                d[i] = 246;
+                d[i + 1] = 238;
+                d[i + 2] = 220;
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
         resolve(canvas.toDataURL('image/png'));
       } catch {
         resolve(null);
@@ -33,7 +49,7 @@ export async function generateStudentIdCardPdf(
   // Pre-load assets
   const [logoData, signData, avatarData] = await Promise.all([
     loadImgDataUrl('/images/logo_t.png'),
-    loadImgDataUrl('/images/sign.png'),
+    loadImgDataUrl('/images/sign.png', true),
     student?.avatar_url ? loadImgDataUrl(student.avatar_url) : Promise.resolve(null),
   ]);
 
@@ -47,9 +63,22 @@ export async function generateStudentIdCardPdf(
   const pageWidth = doc.internal.pageSize.getWidth(); // 297mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 210mm
 
-  // Background deep dark luxury tone
-  doc.setFillColor(15, 17, 22);
+  // Deep obsidian dark background
+  doc.setFillColor(5, 6, 8);
   doc.rect(0, 0, pageWidth, pageHeight, 'F');
+
+  // Subtle centered TFS Logo Watermark
+  if (logoData) {
+    try {
+      const GState = (doc as any).GState;
+      if (GState) {
+        doc.saveGraphicsState();
+        doc.setGState(new GState({ opacity: 0.06 }));
+        doc.addImage(logoData, 'PNG', pageWidth / 2 - 48, pageHeight / 2 - 42, 96, 96);
+        doc.restoreGraphicsState();
+      }
+    } catch { }
+  }
 
   // Outer gold luxury frame
   doc.setDrawColor(212, 175, 55);
@@ -69,7 +98,7 @@ export async function generateStudentIdCardPdf(
   if (logoData) {
     try {
       doc.addImage(logoData, 'PNG', 24, 21, 24, 24);
-    } catch {}
+    } catch { }
   }
 
   const headerTextX = logoData ? 53 : 26;
@@ -198,7 +227,7 @@ export async function generateStudentIdCardPdf(
     pageHeight - 31
   );
   doc.text(
-    'Issued by The Fretboard Society Academy • Kolkata, India • Inquiries: codr.sankha.contact@gmail.com',
+    'Issued by The Fretboard Society Academy • Bengaluru, India • Inquiries: codr.sankha.contact@gmail.com',
     24,
     pageHeight - 25
   );
@@ -211,7 +240,7 @@ export async function generateStudentIdCardPdf(
   if (signData) {
     try {
       doc.addImage(signData, 'PNG', pageWidth - 76, pageHeight - 41, 44, 11);
-    } catch {}
+    } catch { }
   }
 
   // Signature Subtext
@@ -222,11 +251,11 @@ export async function generateStudentIdCardPdf(
   doc.setTextColor(212, 175, 55);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
-  doc.text('Sankha Subhra Ghosh', pageWidth - 53.5, pageHeight - 26, { align: 'center' });
+  doc.text('Sankha Saha', pageWidth - 53.5, pageHeight - 26, { align: 'center' });
 
   doc.setFontSize(6.5);
   doc.setTextColor(175, 175, 175);
-  doc.text('Founder & Lead Instructor • TFS', pageWidth - 53.5, pageHeight - 23, { align: 'center' });
+  doc.text('Director & Lead Instructor • TFS', pageWidth - 53.5, pageHeight - 23, { align: 'center' });
 
   doc.setFontSize(5.5);
   doc.setTextColor(93, 211, 122);
@@ -284,10 +313,10 @@ export async function generateFeeReceiptPdf(payment: FeePaymentRecord): Promise<
   doc.setFontSize(10);
   const formattedDate = payment.timestamp
     ? new Date(payment.timestamp).toLocaleDateString('en-IN', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
     : new Date().toLocaleDateString('en-IN');
   doc.text(`Receipt Date: ${formattedDate}`, 20, 55);
   doc.text(`Payment Reference: ${payment.payment_reference || payment.id}`, 20, 62);

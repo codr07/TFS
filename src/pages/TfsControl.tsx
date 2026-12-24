@@ -5,7 +5,6 @@ import { supabaseAdmin } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Award,
-  BookOpen,
   Calendar,
   Check,
   CheckCircle,
@@ -19,10 +18,8 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Percent,
   Pencil,
   Plus,
-  Puzzle,
   RefreshCw,
   Search,
   Settings,
@@ -43,17 +40,9 @@ import type {
 } from '../lib/tfsData';
 import {
   loadFeePlans,
-  saveFeePlan,
-  deleteFeePlan,
   loadCurriculumItems,
-  saveCurriculumItem,
-  deleteCurriculumItem,
   loadAddOns,
-  saveAddOn,
-  deleteAddOn,
   loadScheduleItems,
-  saveScheduleItem,
-  deleteScheduleItem,
   loadStudents,
   saveStudent,
   saveStudentProgress,
@@ -91,11 +80,6 @@ type Section =
   | 'students'
   | 'feepayments'
   | 'admissions'
-  | 'fees'
-  | 'curriculum'
-  | 'addons'
-  | 'schedule'
-  | 'discounts'
   | 'bookings'
   | 'messages';
 
@@ -106,13 +90,8 @@ const navItems: { id: Section; label: string; icon: any }[] = [
   { id: 'students', label: 'Students', icon: Users },
   { id: 'feepayments', label: 'Fee payments', icon: CreditCard },
   { id: 'admissions', label: 'Admissions', icon: FileText },
-  { id: 'fees', label: 'Fee plans', icon: CircleDollarSign },
-  { id: 'curriculum', label: 'Curriculum', icon: BookOpen },
-  { id: 'addons', label: 'Add-ons', icon: Puzzle },
-  { id: 'schedule', label: 'Schedule', icon: Calendar },
-  { id: 'discounts', label: 'Coupons', icon: Percent },
   { id: 'bookings', label: 'Bookings', icon: Calendar },
-  { id: 'messages', label: 'Messages', icon: MessageSquare },
+  { id: 'messages', label: 'Requests & Messages', icon: MessageSquare },
 ];
 
 const TfsControl = () => {
@@ -126,7 +105,6 @@ const TfsControl = () => {
   const [curriculumItems, setCurriculumItems] = useState<CurriculumItem[]>([]);
   const [addons, setAddons] = useState<AddOn[]>([]);
   const [scheduleItems, setScheduleItems] = useState<ScheduleItem[]>([]);
-  const [discounts, setDiscounts] = useState<RecordValue[]>([]);
   const [bookings, setBookings] = useState<RecordValue[]>([]);
   const [requests, setRequests] = useState<RecordValue[]>([]);
 
@@ -144,11 +122,6 @@ const TfsControl = () => {
   const [admissionToDelete, setAdmissionToDelete] = useState<{ id: string; name: string } | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<{ id: string; name: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [editingFee, setEditingFee] = useState<FeePlan | null>(null);
-  const [editingCurriculum, setEditingCurriculum] = useState<CurriculumItem | null>(null);
-  const [editingAddon, setEditingAddon] = useState<AddOn | null>(null);
-  const [editingSchedule, setEditingSchedule] = useState<ScheduleItem | null>(null);
-  const [editingDiscount, setEditingDiscount] = useState<RecordValue | null>(null);
   const [editingBooking, setEditingBooking] = useState<RecordValue | null>(null);
   const [editingPayment, setEditingPayment] = useState<FeePaymentRecord | null>(null);
   const [isAddingPayment, setIsAddingPayment] = useState(false);
@@ -171,7 +144,7 @@ const TfsControl = () => {
   const handleSignOut = async () => {
     try {
       await signOut();
-    } catch {}
+    } catch { }
     navigate('/tfscontrol/login', { replace: true });
   };
 
@@ -222,15 +195,13 @@ const TfsControl = () => {
       setFeePayments(loadedPayments);
       setAdmissions(loadedAdmissions);
 
-      // Fetch bookings, discounts, requests from Supabase if available
+      // Fetch bookings & student requests from Supabase
       try {
-        const [bookRes, discRes, reqRes] = await Promise.all([
+        const [bookRes, reqRes] = await Promise.all([
           supabaseAdmin.from('bookings').select('*').order('created_at', { ascending: false }),
-          supabaseAdmin.from('discounts').select('*').order('updated_at', { ascending: false }),
           supabaseAdmin.from('student_requests').select('*').order('created_at', { ascending: false }),
         ]);
         if (bookRes.data) setBookings(bookRes.data);
-        if (discRes.data) setDiscounts(discRes.data);
         if (reqRes.data) setRequests(reqRes.data);
       } catch (err) {
         console.warn('Optional Supabase table queries:', err);
@@ -515,12 +486,18 @@ const TfsControl = () => {
   // Fee payment verification
   const handleVerifyFeePayment = async (paymentId: string) => {
     try {
-      await updateFeePaymentStatus(paymentId, 'VERIFIED');
+      const targetPayment = feePayments.find((p) => p.id === paymentId || p.payment_reference === paymentId);
+      const nowIso = new Date().toISOString();
+      await updateFeePaymentStatus(paymentId, 'VERIFIED', targetPayment?.notes, targetPayment);
       setFeePayments((prev) =>
-        prev.map((p) => (p.id === paymentId || p.payment_reference === paymentId ? { ...p, payment_status: 'VERIFIED' } : p))
+        prev.map((p) =>
+          p.id === paymentId || p.payment_reference === paymentId
+            ? { ...p, payment_status: 'VERIFIED', verified_at: nowIso }
+            : p
+        )
       );
       setStudents(await loadStudents());
-      notify('Fee payment marked as VERIFIED and synced to Google Sheets & Student Portal.');
+      notify('Fee payment marked as VERIFIED and synced to Database, Google Sheets & Student Portal.');
     } catch (vErr: any) {
       console.error('Verify fee payment error:', vErr);
       fail(`Could not verify payment: ${vErr.message || vErr}`);
@@ -529,11 +506,13 @@ const TfsControl = () => {
 
   const handleRejectFeePayment = async (paymentId: string) => {
     try {
-      await updateFeePaymentStatus(paymentId, 'REJECTED');
+      const targetPayment = feePayments.find((p) => p.id === paymentId || p.payment_reference === paymentId);
+      await updateFeePaymentStatus(paymentId, 'REJECTED', targetPayment?.notes, targetPayment);
       setFeePayments((prev) =>
         prev.map((p) => (p.id === paymentId || p.payment_reference === paymentId ? { ...p, payment_status: 'REJECTED' } : p))
       );
-      notify('Fee payment marked as REJECTED and updated in Google Sheets.');
+      setStudents(await loadStudents());
+      notify('Fee payment marked as REJECTED and updated in Database & Google Sheets.');
     } catch (rErr: any) {
       console.error('Reject fee payment error:', rErr);
       fail(`Could not reject payment: ${rErr.message || rErr}`);
@@ -560,11 +539,10 @@ const TfsControl = () => {
 
       {/* Sidebar */}
       <aside className={`admin-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-        <div className="admin-brand">
+        <div className="admin-brand" style={{ paddingBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <Guitar size={22} />
           <span>TFS <b>CONTROL</b></span>
         </div>
-        <p className="admin-kicker">Administration</p>
         <nav className="admin-nav">
           {navItems.map(({ id, label, icon: Icon }) => (
             <button
@@ -578,31 +556,37 @@ const TfsControl = () => {
               <Icon size={18} />
               {label}
               {id === 'feepayments' && feePayments.filter((p) => p.payment_status === 'PENDING VERIFICATION').length > 0 && (
-                <span className="admin-count" style={{ marginLeft: 'auto', background: '#d4af37', color: '#000', fontWeight: 'bold' }}>
+                <span className="admin-count" style={{ marginLeft: 'auto', background: '#d4af37', color: '#050608', fontWeight: 700 }}>
                   {feePayments.filter((p) => p.payment_status === 'PENDING VERIFICATION').length}
                 </span>
               )}
               {id === 'admissions' && admissions.filter((a) => a.payment_status === 'PENDING VERIFICATION').length > 0 && (
-                <span className="admin-count" style={{ marginLeft: 'auto', background: 'rgba(212,175,55,0.2)' }}>
+                <span className="admin-count" style={{ marginLeft: 'auto', background: 'rgba(212,175,55,0.2)', color: '#ebd082', fontWeight: 700 }}>
                   {admissions.filter((a) => a.payment_status === 'PENDING VERIFICATION').length}
                 </span>
               )}
             </button>
           ))}
         </nav>
-        <button
-          className="admin-action"
-          style={{ marginTop: 'auto', marginBottom: '0.5rem' }}
-          onClick={() => {
-            setShowConfigModal(true);
-            setMobileMenuOpen(false);
-          }}
-        >
-          <Settings size={17} /> Spreadsheet Settings
-        </button>
-        <button className="admin-signout" onClick={handleSignOut}>
-          <LogOut size={17} /> Sign out
-        </button>
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'grid', gap: '0.5rem' }}>
+          <button
+            className="tfs-btn-ghost"
+            style={{ width: '100%', padding: '0.68rem 1rem', fontSize: '0.84rem', justifyContent: 'flex-start' }}
+            onClick={() => {
+              setShowConfigModal(true);
+              setMobileMenuOpen(false);
+            }}
+          >
+            <Settings size={16} /> Spreadsheet Settings
+          </button>
+          <button
+            className="tfs-btn-ghost"
+            style={{ width: '100%', padding: '0.68rem 1rem', fontSize: '0.84rem', justifyContent: 'flex-start', color: '#ff8a8a', borderColor: 'rgba(255,107,107,0.28)' }}
+            onClick={handleSignOut}
+          >
+            <LogOut size={16} /> Sign out
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -618,36 +602,36 @@ const TfsControl = () => {
               {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div>
-              <p className="admin-kicker">TFS / {section}</p>
               <h1>{navItems.find((item) => item.id === section)?.label}</h1>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
-              className="admin-link"
+              type="button"
+              className="tfs-btn-ghost"
               onClick={() => void loadAllData()}
               title="Refresh all data"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }}
             >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Reload
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Reload
             </button>
             <a
               href="/"
               target="_blank"
               rel="noreferrer"
-              className="admin-link"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              className="tfs-btn-ghost"
+              style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }}
             >
-              <ExternalLink size={14} /> Public site
+              <ExternalLink size={14} /> Public Site
             </a>
             <div className="admin-status">
-              <span /> Secure Admin Workspace
+              <span /> Secure Admin
             </div>
             <button
               type="button"
-              className="portal-btn-secondary"
+              className="tfs-btn-ghost"
               onClick={handleSignOut}
-              style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }}
             >
               <LogOut size={14} /> Sign out
             </button>
@@ -766,133 +750,7 @@ const TfsControl = () => {
           />
         )}
 
-        {/* 5. FEE PLANS */}
-        {section === 'fees' && (
-          <FeePlansSection
-            plans={fees}
-            editing={editingFee}
-            setEditing={setEditingFee}
-            onSave={async (val) => {
-              await saveFeePlan(val);
-              setFees(await loadFeePlans());
-              setEditingFee(null);
-              notify('Fee plan saved.');
-            }}
-            onDelete={async (id) => {
-              if (window.confirm('Delete this fee plan?')) {
-                const plan = fees.find((f) => f.id === id);
-                await deleteFeePlan(id, plan?.name);
-                setFees(await loadFeePlans());
-                notify('Fee plan deleted.');
-              }
-            }}
-          />
-        )}
-
-        {/* 6. CURRICULUM */}
-        {section === 'curriculum' && (
-          <CurriculumSection
-            items={curriculumItems}
-            editing={editingCurriculum}
-            setEditing={setEditingCurriculum}
-            onSave={async (val) => {
-              await saveCurriculumItem(val);
-              setCurriculumItems(await loadCurriculumItems());
-              setEditingCurriculum(null);
-              notify('Curriculum module saved.');
-            }}
-            onDelete={async (id) => {
-              if (window.confirm('Delete this curriculum module?')) {
-                const item = curriculumItems.find((c) => c.id === id);
-                await deleteCurriculumItem(id, item?.title);
-                setCurriculumItems(await loadCurriculumItems());
-                notify('Curriculum module deleted.');
-              }
-            }}
-          />
-        )}
-
-        {/* 7. ADD-ONS */}
-        {section === 'addons' && (
-          <AddonsSection
-            items={addons}
-            editing={editingAddon}
-            setEditing={setEditingAddon}
-            onSave={async (val) => {
-              await saveAddOn(val);
-              setAddons(await loadAddOns());
-              setEditingAddon(null);
-              notify('Add-on saved.');
-            }}
-            onDelete={async (id) => {
-              if (window.confirm('Delete this add-on?')) {
-                const add = addons.find((a) => a.id === id);
-                await deleteAddOn(id, add?.name);
-                setAddons(await loadAddOns());
-                notify('Add-on deleted.');
-              }
-            }}
-          />
-        )}
-
-        {/* 8. SCHEDULE */}
-        {section === 'schedule' && (
-          <ScheduleSection
-            items={scheduleItems}
-            editing={editingSchedule}
-            setEditing={setEditingSchedule}
-            onSave={async (val) => {
-              await saveScheduleItem(val);
-              setScheduleItems(await loadScheduleItems());
-              setEditingSchedule(null);
-              notify('Schedule window saved.');
-            }}
-            onDelete={async (id) => {
-              if (window.confirm('Delete this schedule?')) {
-                const sch = scheduleItems.find((s) => s.id === id);
-                await deleteScheduleItem(id, sch?.title);
-                setScheduleItems(await loadScheduleItems());
-                notify('Schedule window deleted.');
-              }
-            }}
-          />
-        )}
-
-        {/* 9. DISCOUNTS */}
-        {section === 'discounts' && (
-          <DiscountsSection
-            discounts={discounts}
-            editing={editingDiscount}
-            setEditing={setEditingDiscount}
-            onSave={async (val) => {
-              await supabaseAdmin.from('discounts').upsert(val);
-              const { data } = await supabaseAdmin.from('discounts').select('*');
-              if (data) setDiscounts(data);
-              setEditingDiscount(null);
-              notify('Discount coupon saved.');
-            }}
-            onDelete={async (id) => {
-              if (window.confirm('Delete this discount coupon?')) {
-                try {
-                  if (isUuid(id)) {
-                    await supabaseAdmin.from('discounts').delete().eq('id', id);
-                  } else {
-                    const disc = discounts.find((d) => d.id === id);
-                    if (disc?.coupon_code) {
-                      await supabaseAdmin.from('discounts').delete().eq('coupon_code', disc.coupon_code);
-                    }
-                  }
-                } catch (e) {
-                  console.warn('Delete discount notice:', e);
-                }
-                setDiscounts(discounts.filter((d) => d.id !== id));
-                notify('Discount coupon deleted.');
-              }
-            }}
-          />
-        )}
-
-        {/* 10. BOOKINGS */}
+        {/* 5. BOOKINGS */}
         {section === 'bookings' && (
           <BookingsSection
             bookings={bookings}
@@ -1214,11 +1072,10 @@ const OverviewSection = ({
         <section className="admin-panel">
           <div className="admin-panel-heading">
             <div>
-              <p className="admin-kicker">Database Roster</p>
               <h2>Enrolled Students</h2>
             </div>
-            <button className="admin-link" onClick={() => onNavigate('students')}>
-              All students ({students.length}) →
+            <button className="tfs-btn-ghost" style={{ padding: '0.42rem 0.95rem', fontSize: '0.8rem' }} onClick={() => onNavigate('students')}>
+              View All ({students.length})
             </button>
           </div>
           {students.length === 0 ? (
@@ -1235,7 +1092,7 @@ const OverviewSection = ({
                 </div>
                 <div className="booking-person">
                   <b>{`${student.first_name} ${student.last_name}`.trim()}</b>
-                  <small>{student.email} · {student.curriculum} ({student.class_schedule || 'Active Plan'})</small>
+                  <small>{student.email}, {student.curriculum} ({student.class_schedule || 'Active Plan'})</small>
                 </div>
                 <span
                   className="booking-badge"
@@ -1256,11 +1113,10 @@ const OverviewSection = ({
           <section className="admin-panel">
             <div className="admin-panel-heading">
               <div>
-                <p className="admin-kicker">Recent Activity</p>
-                <h2>Latest Student Fee Payments</h2>
+                <h2>Latest Fee Payments</h2>
               </div>
-              <button className="admin-link" onClick={() => onNavigate('feepayments')}>
-                All payments →
+              <button className="tfs-btn-ghost" style={{ padding: '0.42rem 0.95rem', fontSize: '0.8rem' }} onClick={() => onNavigate('feepayments')}>
+                All Payments
               </button>
             </div>
             {feePayments.length === 0 ? (
@@ -1271,7 +1127,7 @@ const OverviewSection = ({
                   <div className="booking-avatar">{(pay.student_name || 'S').charAt(0).toUpperCase()}</div>
                   <div className="booking-person">
                     <b>{pay.student_name}</b>
-                    <small>{pay.student_email} · ₹{pay.amount.toLocaleString('en-IN')}</small>
+                    <small>{pay.student_email}, ₹{pay.amount.toLocaleString('en-IN')}</small>
                   </div>
                   <span
                     className="booking-badge"
@@ -1301,7 +1157,6 @@ const OverviewSection = ({
           <section className="admin-panel">
             <div className="admin-panel-heading">
               <div>
-                <p className="admin-kicker">Control Center</p>
                 <h2>Quick Actions</h2>
               </div>
             </div>
@@ -1314,11 +1169,11 @@ const OverviewSection = ({
             <button className="admin-action" onClick={() => onNavigate('admissions')}>
               <FileText size={18} /> Review Admission Applications ({admissions.length})
             </button>
-            <button className="admin-action" onClick={() => onNavigate('fees')}>
-              <CircleDollarSign size={18} /> Configure Tuition Fee Plans ({fees.length})
+            <button className="admin-action" onClick={() => onNavigate('bookings')}>
+              <Calendar size={18} /> View Trial &amp; Session Bookings
             </button>
-            <button className="admin-action" onClick={() => onNavigate('curriculum')}>
-              <BookOpen size={18} /> Update Curriculum Modules
+            <button className="admin-action" onClick={() => onNavigate('messages')}>
+              <MessageSquare size={18} /> Respond to Student Requests
             </button>
           </section>
         </div>
@@ -1375,7 +1230,6 @@ const StudentsSection = ({
     <section className="admin-panel">
       <div className="admin-panel-heading">
         <div>
-          <p className="admin-kicker">Student Roster</p>
           <h2>Student Accounts &amp; Plans</h2>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1388,16 +1242,16 @@ const StudentsSection = ({
             />
           </label>
           <button
-            className="admin-save"
-            style={{ margin: 0, whiteSpace: 'nowrap' }}
+            className="tfs-btn-ghost"
+            style={{ padding: '0.6rem 1.1rem', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
             onClick={onExportStudents}
             disabled={!students.length}
           >
             Export CSV
           </button>
           <button
-            className="admin-save"
-            style={{ margin: 0, whiteSpace: 'nowrap' }}
+            className="tfs-btn-gold"
+            style={{ padding: '0.6rem 1.15rem', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
             onClick={() => {
               setIsAdding(true);
               const defaultPlanStr = feePlans[0]
@@ -2786,7 +2640,6 @@ const FeePaymentsSection = ({
     <section className="admin-panel">
       <div className="admin-panel-heading">
         <div>
-          <p className="admin-kicker">Student Tuition Fees</p>
           <h2>Monthly Fee Payment Submissions</h2>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -2799,16 +2652,16 @@ const FeePaymentsSection = ({
             />
           </label>
           <button
-            className="admin-save"
-            style={{ margin: 0, whiteSpace: 'nowrap' }}
+            className="tfs-btn-ghost"
+            style={{ padding: '0.6rem 1.1rem', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
             onClick={onExportPayments}
             disabled={!payments.length}
           >
             Export CSV
           </button>
           <button
-            className="admin-save"
-            style={{ margin: 0, whiteSpace: 'nowrap' }}
+            className="tfs-btn-gold"
+            style={{ padding: '0.6rem 1.15rem', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
             onClick={() => {
               setIsAdding(true);
               setEditing({
@@ -2835,38 +2688,35 @@ const FeePaymentsSection = ({
       </div>
 
       {/* Summary stats */}
-      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-        <div style={{ padding: '0.75rem 1.25rem', background: 'rgba(212,175,55,0.08)', border: '1px solid rgba(212,175,55,0.2)', borderRadius: '10px' }}>
-          <small style={{ color: 'var(--text-secondary)', display: 'block' }}>Verified Fee Revenue</small>
-          <strong style={{ color: 'var(--gold)', fontSize: '1.25rem' }}>₹{totalCollected.toLocaleString('en-IN')}</strong>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', marginBottom: '1.35rem' }}>
+        <div style={{ padding: '1rem 1.25rem', background: '#050608', border: '1px solid rgba(212,175,55,0.28)', borderRadius: '14px' }}>
+          <small style={{ color: 'rgba(255,255,255,0.62)', display: 'block', marginBottom: '0.25rem' }}>Verified Fee Revenue</small>
+          <strong style={{ color: '#ebd082', fontSize: '1.35rem', fontFamily: "'Space Grotesk', sans-serif" }}>₹{totalCollected.toLocaleString('en-IN')}</strong>
         </div>
-        <div style={{ padding: '0.75rem 1.25rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px' }}>
-          <small style={{ color: 'var(--text-secondary)', display: 'block' }}>Pending Verification</small>
-          <strong style={{ color: '#f3d477', fontSize: '1.25rem' }}>
+        <div style={{ padding: '1rem 1.25rem', background: '#050608', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px' }}>
+          <small style={{ color: 'rgba(255,255,255,0.62)', display: 'block', marginBottom: '0.25rem' }}>Pending Verification</small>
+          <strong style={{ color: '#f3d477', fontSize: '1.35rem', fontFamily: "'Space Grotesk', sans-serif" }}>
             {payments.filter((p) => p.payment_status === 'PENDING VERIFICATION').length}
           </strong>
         </div>
-        <div style={{ padding: '0.75rem 1.25rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px' }}>
-          <small style={{ color: 'var(--text-secondary)', display: 'block' }}>Total Submissions</small>
-          <strong style={{ color: '#fff', fontSize: '1.25rem' }}>{payments.length}</strong>
+        <div style={{ padding: '1rem 1.25rem', background: '#050608', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px' }}>
+          <small style={{ color: 'rgba(255,255,255,0.62)', display: 'block', marginBottom: '0.25rem' }}>Total Submissions</small>
+          <strong style={{ color: '#fff', fontSize: '1.35rem', fontFamily: "'Space Grotesk', sans-serif" }}>{payments.length}</strong>
         </div>
       </div>
 
       {/* Filter tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
         {(['all', 'pending', 'verified', 'rejected'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setFilter(tab)}
+            className={filter === tab ? 'tfs-btn-gold' : 'tfs-btn-ghost'}
             style={{
-              padding: '0.4rem 0.8rem',
-              borderRadius: '6px',
-              border: filter === tab ? '1px solid var(--gold)' : '1px solid rgba(255,255,255,0.1)',
-              background: filter === tab ? 'rgba(212,175,55,0.15)' : 'transparent',
-              color: filter === tab ? 'var(--gold)' : 'var(--text-secondary)',
-              cursor: 'pointer',
+              padding: '0.45rem 1rem',
+              borderRadius: '999px',
               textTransform: 'capitalize',
-              fontSize: '0.8rem',
+              fontSize: '0.82rem',
             }}
           >
             {tab}
@@ -3132,33 +2982,34 @@ const AdmissionsSection = ({
     <section className="admin-panel">
       <div className="admin-panel-heading">
         <div>
-          <p className="admin-kicker">Admission Portal &amp; Google Sheets</p>
           <h2>Student Admission Submissions</h2>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button className="admin-link" onClick={onOpenSettings}>
-            <Settings size={15} /> Configure Sheet URL
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button className="tfs-btn-ghost" style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }} onClick={onOpenSettings}>
+            <Settings size={14} /> Configure Sheet URL
           </button>
           {sheetUrl && (
-            <a className="admin-link" href={sheetUrl} target="_blank" rel="noreferrer">
-              <ExternalLink size={15} /> Open Google Sheet
+            <a className="tfs-btn-ghost" style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }} href={sheetUrl} target="_blank" rel="noreferrer">
+              <ExternalLink size={14} /> Open Google Sheet
             </a>
           )}
         </div>
       </div>
 
-      <div className="admin-admission-toolbar">
-        <span>{admissions.length} submission{admissions.length === 1 ? '' : 's'} recorded</span>
-        <button className="admin-save" onClick={onRefreshSheet} disabled={sheetSyncing}>
-          <RefreshCw size={15} className={sheetSyncing ? 'animate-spin' : ''} />
-          {sheetSyncing ? 'Syncing...' : 'Sync with Google Sheet'}
-        </button>
-        <button className="admin-save" onClick={onPushToSheet} disabled={sheetSyncing}>
-          Push Submissions to Sheet
-        </button>
-        <button className="admin-save" onClick={exportAdmissions} disabled={!admissions.length}>
-          Export CSV
-        </button>
+      <div className="admin-admission-toolbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '0.95rem 1.15rem', background: '#050608', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px', marginBottom: '1.35rem' }}>
+        <span style={{ color: 'rgba(255,255,255,0.72)', fontSize: '0.86rem', fontWeight: 500 }}>{admissions.length} submission{admissions.length === 1 ? '' : 's'} recorded</span>
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button className="tfs-btn-gold" style={{ padding: '0.52rem 1.05rem', fontSize: '0.82rem' }} onClick={onRefreshSheet} disabled={sheetSyncing}>
+            <RefreshCw size={14} className={sheetSyncing ? 'animate-spin' : ''} />
+            {sheetSyncing ? 'Syncing...' : 'Sync with Google Sheet'}
+          </button>
+          <button className="tfs-btn-ghost" style={{ padding: '0.52rem 1.05rem', fontSize: '0.82rem' }} onClick={onPushToSheet} disabled={sheetSyncing}>
+            Push Submissions to Sheet
+          </button>
+          <button className="tfs-btn-ghost" style={{ padding: '0.52rem 1.05rem', fontSize: '0.82rem' }} onClick={exportAdmissions} disabled={!admissions.length}>
+            Export CSV
+          </button>
+        </div>
       </div>
 
       {admissions.length === 0 ? (
@@ -3276,649 +3127,6 @@ const AdmissionsSection = ({
   );
 };
 
-// --- 5. FEE PLANS SECTION ---
-const FeePlansSection = ({
-  plans,
-  editing,
-  setEditing,
-  onSave,
-  onDelete,
-}: {
-  plans: FeePlan[];
-  editing: FeePlan | null;
-  setEditing: (f: FeePlan | null) => void;
-  onSave: (val: any) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) => {
-  return (
-    <section className="admin-panel">
-      <div className="admin-panel-heading">
-        <div>
-          <p className="admin-kicker">Tuition Structure</p>
-          <h2>Tuition Fee Plans</h2>
-        </div>
-        {!editing && (
-          <button
-            className="admin-save"
-            style={{ margin: 0 }}
-            onClick={() =>
-              setEditing({
-                id: `plan-${Date.now()}`,
-                name: '',
-                amount: 1300,
-                description: '',
-                billing_period: 'monthly',
-                category: 'guitar',
-                instrument: 'guitar',
-                sort_order: plans.length,
-                active: true,
-              })
-            }
-          >
-            <Plus size={16} /> Add Fee Plan
-          </button>
-        )}
-      </div>
-
-      {editing && (
-        <div className="tfs-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <div className="tfs-modal-card admin-record-form-card" style={{ maxWidth: '650px' }}>
-            <form
-              className="admin-record-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await onSave(editing);
-              }}
-            >
-              <div className="admin-form-heading">
-                <h3>{editing.name ? `Edit: ${editing.name}` : 'New Tuition Fee Plan'}</h3>
-                <button type="button" onClick={() => setEditing(null)}>
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Plan Name *
-                <input
-                  required
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Monthly Amount (₹) *
-                <input
-                  required
-                  type="number"
-                  value={editing.amount}
-                  onChange={(e) => setEditing({ ...editing, amount: Number(e.target.value) })}
-                />
-              </label>
-              <label>
-                Billing Period
-                <input
-                  value={editing.billing_period}
-                  onChange={(e) => setEditing({ ...editing, billing_period: e.target.value })}
-                />
-              </label>
-              <label>
-                Status
-                <select
-                  value={String(editing.active !== false)}
-                  onChange={(e) => setEditing({ ...editing, active: e.target.value === 'true' })}
-                >
-                  <option value="true">Active</option>
-                  <option value="false">Paused</option>
-                </select>
-              </label>
-              <label style={{ gridColumn: '1 / -1' }}>
-                Description
-                <textarea
-                  rows={3}
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                />
-              </label>
-              <button className="admin-save" type="submit" style={{ gridColumn: '1 / -1' }}>
-                <Check size={16} /> Save Fee Plan
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-table">
-        {plans.map((fee) => (
-          <div className="admin-table-row" key={fee.id}>
-            <span>
-              <b>{fee.name}</b>
-              <small>{fee.description}</small>
-            </span>
-            <span style={{ color: 'var(--gold)', fontWeight: 'bold' }}>
-              ₹{fee.amount.toLocaleString('en-IN')}/{fee.billing_period || 'month'}
-            </span>
-            <span>{fee.active ? 'Active' : 'Paused'}</span>
-            <span className="admin-row-actions">
-              <button onClick={() => setEditing(fee)}>
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => onDelete(fee.id)}>
-                <Trash2 size={15} />
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-// --- 6. CURRICULUM SECTION ---
-const CurriculumSection = ({
-  items,
-  editing,
-  setEditing,
-  onSave,
-  onDelete,
-}: {
-  items: CurriculumItem[];
-  editing: CurriculumItem | null;
-  setEditing: (c: CurriculumItem | null) => void;
-  onSave: (val: any) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) => {
-  return (
-    <section className="admin-panel">
-      <div className="admin-panel-heading">
-        <div>
-          <p className="admin-kicker">Educational Pathways</p>
-          <h2>Curriculum Modules</h2>
-        </div>
-        {!editing && (
-          <button
-            className="admin-save"
-            style={{ margin: 0 }}
-            onClick={() =>
-              setEditing({
-                id: `curr-${Date.now()}`,
-                title: '',
-                description: '',
-                category: 'beginner',
-                instrument: 'guitar',
-                icon_name: 'target',
-                sort_order: items.length,
-                active: true,
-              })
-            }
-          >
-            <Plus size={16} /> Add Module
-          </button>
-        )}
-      </div>
-
-      {editing && (
-        <div className="tfs-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <div className="tfs-modal-card admin-record-form-card" style={{ maxWidth: '650px' }}>
-            <form
-              className="admin-record-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await onSave(editing);
-              }}
-            >
-              <div className="admin-form-heading">
-                <h3>{editing.title ? `Edit: ${editing.title}` : 'New Curriculum Module'}</h3>
-                <button type="button" onClick={() => setEditing(null)}>
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Module Title *
-                <input
-                  required
-                  value={editing.title}
-                  onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                />
-              </label>
-              <label>
-                Instrument Track *
-                <select
-                  value={editing.instrument}
-                  onChange={(e) => setEditing({ ...editing, instrument: e.target.value as any })}
-                >
-                  <option value="guitar">Acoustic Guitar</option>
-                  <option value="ukulele_standard">Ukulele (Standard)</option>
-                  <option value="ukulele_dotara">Ukulele (Dotara)</option>
-                </select>
-              </label>
-              <label>
-                Category
-                <input
-                  value={editing.category}
-                  onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-                />
-              </label>
-              <label>
-                Status
-                <select
-                  value={String(editing.active !== false)}
-                  onChange={(e) => setEditing({ ...editing, active: e.target.value === 'true' })}
-                >
-                  <option value="true">Active</option>
-                  <option value="false">Paused</option>
-                </select>
-              </label>
-              <label style={{ gridColumn: '1 / -1' }}>
-                Description *
-                <textarea
-                  required
-                  rows={3}
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                />
-              </label>
-              <button className="admin-save" type="submit" style={{ gridColumn: '1 / -1' }}>
-                <Check size={16} /> Save Curriculum Module
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-table">
-        {items.map((item) => (
-          <div className="admin-table-row" key={item.id}>
-            <span>
-              <b>{item.title}</b>
-              <small>{item.description}</small>
-            </span>
-            <span style={{ textTransform: 'capitalize' }}>
-              {item.instrument.replace('_', ' ')} · {item.category}
-            </span>
-            <span>{item.active ? 'Active' : 'Paused'}</span>
-            <span className="admin-row-actions">
-              <button onClick={() => setEditing(item)}>
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => onDelete(item.id)}>
-                <Trash2 size={15} />
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-// --- 7. ADD-ONS SECTION ---
-const AddonsSection = ({
-  items,
-  editing,
-  setEditing,
-  onSave,
-  onDelete,
-}: {
-  items: AddOn[];
-  editing: AddOn | null;
-  setEditing: (a: AddOn | null) => void;
-  onSave: (val: any) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) => {
-  return (
-    <section className="admin-panel">
-      <div className="admin-panel-heading">
-        <div>
-          <p className="admin-kicker">Elective Offerings</p>
-          <h2>Specialized Add-ons</h2>
-        </div>
-        {!editing && (
-          <button
-            className="admin-save"
-            style={{ margin: 0 }}
-            onClick={() =>
-              setEditing({
-                id: `addon-${Date.now()}`,
-                name: '',
-                description: '',
-                amount: 500,
-                billing_period: 'monthly',
-                sort_order: items.length,
-                active: true,
-              })
-            }
-          >
-            <Plus size={16} /> Add Add-on
-          </button>
-        )}
-      </div>
-
-      {editing && (
-        <div className="tfs-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <div className="tfs-modal-card admin-record-form-card" style={{ maxWidth: '650px' }}>
-            <form
-              className="admin-record-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await onSave(editing);
-              }}
-            >
-              <div className="admin-form-heading">
-                <h3>{editing.name ? `Edit: ${editing.name}` : 'New Add-on'}</h3>
-                <button type="button" onClick={() => setEditing(null)}>
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Name *
-                <input
-                  required
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Monthly Fee (₹) *
-                <input
-                  required
-                  type="number"
-                  value={editing.amount}
-                  onChange={(e) => setEditing({ ...editing, amount: Number(e.target.value) })}
-                />
-              </label>
-              <label style={{ gridColumn: '1 / -1' }}>
-                Description
-                <textarea
-                  rows={3}
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                />
-              </label>
-              <button className="admin-save" type="submit" style={{ gridColumn: '1 / -1' }}>
-                <Check size={16} /> Save Add-on
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-table">
-        {items.map((item) => (
-          <div className="admin-table-row" key={item.id}>
-            <span>
-              <b>{item.name}</b>
-              <small>{item.description}</small>
-            </span>
-            <span style={{ color: 'var(--gold)', fontWeight: 'bold' }}>
-              ₹{item.amount.toLocaleString('en-IN')}/month
-            </span>
-            <span>{item.active ? 'Active' : 'Paused'}</span>
-            <span className="admin-row-actions">
-              <button onClick={() => setEditing(item)}>
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => onDelete(item.id)}>
-                <Trash2 size={15} />
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-// --- 8. SCHEDULE SECTION ---
-const ScheduleSection = ({
-  items,
-  editing,
-  setEditing,
-  onSave,
-  onDelete,
-}: {
-  items: ScheduleItem[];
-  editing: ScheduleItem | null;
-  setEditing: (s: ScheduleItem | null) => void;
-  onSave: (val: any) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) => {
-  return (
-    <section className="admin-panel">
-      <div className="admin-panel-heading">
-        <div>
-          <p className="admin-kicker">Live Windows</p>
-          <h2>Class Schedule &amp; Slots</h2>
-        </div>
-        {!editing && (
-          <button
-            className="admin-save"
-            style={{ margin: 0 }}
-            onClick={() =>
-              setEditing({
-                id: `sch-${Date.now()}`,
-                title: 'Official class window',
-                day_label: 'Saturday',
-                time_label: '10:00 AM – 1:00 PM',
-                description: 'Group & one-to-one lessons',
-                format: 'Studio & Online',
-                sort_order: items.length,
-                active: true,
-              })
-            }
-          >
-            <Plus size={16} /> Add Schedule
-          </button>
-        )}
-      </div>
-
-      {editing && (
-        <div className="tfs-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <div className="tfs-modal-card admin-record-form-card" style={{ maxWidth: '650px' }}>
-            <form
-              className="admin-record-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await onSave(editing);
-              }}
-            >
-              <div className="admin-form-heading">
-                <h3>{editing.day_label ? `Edit: ${editing.day_label}` : 'New Schedule Window'}</h3>
-                <button type="button" onClick={() => setEditing(null)}>
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Day *
-                <input
-                  required
-                  value={editing.day_label}
-                  onChange={(e) => setEditing({ ...editing, day_label: e.target.value })}
-                />
-              </label>
-              <label>
-                Time Window *
-                <input
-                  required
-                  value={editing.time_label}
-                  onChange={(e) => setEditing({ ...editing, time_label: e.target.value })}
-                />
-              </label>
-              <label>
-                Format
-                <input
-                  value={editing.format || ''}
-                  onChange={(e) => setEditing({ ...editing, format: e.target.value })}
-                />
-              </label>
-              <label style={{ gridColumn: '1 / -1' }}>
-                Description
-                <textarea
-                  rows={2}
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                />
-              </label>
-              <button className="admin-save" type="submit" style={{ gridColumn: '1 / -1' }}>
-                <Check size={16} /> Save Schedule
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-table">
-        {items.map((item) => (
-          <div className="admin-table-row" key={item.id}>
-            <span>
-              <b>{item.day_label}</b>
-              <small>{item.time_label}</small>
-            </span>
-            <span>{item.description}</span>
-            <span>{item.active ? 'Active' : 'Paused'}</span>
-            <span className="admin-row-actions">
-              <button onClick={() => setEditing(item)}>
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => onDelete(item.id)}>
-                <Trash2 size={15} />
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-// --- 9. DISCOUNTS SECTION ---
-const DiscountsSection = ({
-  discounts,
-  editing,
-  setEditing,
-  onSave,
-  onDelete,
-}: {
-  discounts: RecordValue[];
-  editing: RecordValue | null;
-  setEditing: (d: RecordValue | null) => void;
-  onSave: (val: any) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) => {
-  return (
-    <section className="admin-panel">
-      <div className="admin-panel-heading">
-        <div>
-          <p className="admin-kicker">Promotions</p>
-          <h2>Discount Coupons</h2>
-        </div>
-        {!editing && (
-          <button
-            className="admin-save"
-            style={{ margin: 0 }}
-            onClick={() =>
-              setEditing({
-                name: '',
-                coupon_code: '',
-                discount_type: 'percentage',
-                discount_value: 10,
-                maximum_discount_amount: 500,
-                minimum_purchase: 0,
-                coupon_count: 20,
-                active: true,
-              })
-            }
-          >
-            <Plus size={16} /> Create Coupon
-          </button>
-        )}
-      </div>
-
-      {editing && (
-        <div className="tfs-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setEditing(null); }}>
-          <div className="tfs-modal-card admin-record-form-card" style={{ maxWidth: '650px' }}>
-            <form
-              className="admin-record-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await onSave(editing);
-              }}
-            >
-              <div className="admin-form-heading">
-                <h3>{editing.coupon_code || 'New Coupon'}</h3>
-                <button type="button" onClick={() => setEditing(null)}>
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Name *
-                <input
-                  required
-                  value={editing.name || ''}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Code *
-                <input
-                  required
-                  value={editing.coupon_code || ''}
-                  onChange={(e) => setEditing({ ...editing, coupon_code: e.target.value.toUpperCase() })}
-                />
-              </label>
-              <label>
-                Discount Type
-                <select
-                  value={editing.discount_type || 'percentage'}
-                  onChange={(e) => setEditing({ ...editing, discount_type: e.target.value })}
-                >
-                  <option value="percentage">Percentage (%)</option>
-                  <option value="amount">Fixed Amount (₹)</option>
-                </select>
-              </label>
-              <label>
-                Value *
-                <input
-                  required
-                  type="number"
-                  value={editing.discount_value ?? 10}
-                  onChange={(e) => setEditing({ ...editing, discount_value: Number(e.target.value) })}
-                />
-              </label>
-              <button className="admin-save" type="submit" style={{ gridColumn: '1 / -1' }}>
-                <Check size={16} /> Save Coupon
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-table">
-        {discounts.map((discount) => (
-          <div className="admin-table-row" key={discount.id || discount.coupon_code}>
-            <span>
-              <b>{discount.name}</b>
-              <small style={{ color: 'var(--gold)', fontFamily: 'monospace' }}>{discount.coupon_code}</small>
-            </span>
-            <span>
-              {discount.discount_type === 'amount'
-                ? `₹${Number(discount.discount_value || 0)} off`
-                : `${Number(discount.discount_value || 0)}% off`}
-            </span>
-            <span>{discount.active ? 'Active' : 'Paused'}</span>
-            <span className="admin-row-actions">
-              <button onClick={() => setEditing(discount)}>
-                <Pencil size={15} />
-              </button>
-              <button onClick={() => onDelete(discount.id)}>
-                <Trash2 size={15} />
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
-
 // --- 10. BOOKINGS SECTION ---
 const BookingsSection = ({
   bookings,
@@ -3937,7 +3145,6 @@ const BookingsSection = ({
     <section className="admin-panel">
       <div className="admin-panel-heading">
         <div>
-          <p className="admin-kicker">Website Inquiries</p>
           <h2>Trial Bookings &amp; Inquiries</h2>
         </div>
       </div>
@@ -4012,7 +3219,7 @@ const BookingsSection = ({
   );
 };
 
-// --- 11. MESSAGES SECTION ---
+// --- 6. REQUESTS & MESSAGES SECTION ---
 const MessagesSection = ({
   requests,
   onSave,
@@ -4022,43 +3229,118 @@ const MessagesSection = ({
   onSave: (val: any) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) => {
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
   return (
     <section className="admin-panel">
       <div className="admin-panel-heading">
         <div>
-          <p className="admin-kicker">Student Portal</p>
-          <h2>Student Messages &amp; Requests</h2>
+          <h2>Student Requests &amp; Messages</h2>
         </div>
       </div>
       {requests.length === 0 ? (
         <p className="admin-empty">No student messages or requests right now.</p>
       ) : (
         <div className="admin-table">
-          {requests.map((r) => (
-            <div className="admin-table-row" key={r.id}>
-              <span>
-                <b>{r.student_name || 'Student'}</b>
-                <small>{r.student_email}</small>
-                <small style={{ color: 'var(--gold)' }}>{r.request_type}: {r.message}</small>
-              </span>
-              <span>{r.status || 'pending'}</span>
-              <span>{r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}</span>
-              <span className="admin-row-actions">
-                {r.status !== 'resolved' && (
-                  <button
-                    title="Mark as Resolved"
-                    onClick={() => onSave({ ...r, status: 'resolved' })}
-                    style={{ color: '#5dd37a' }}
+          <div
+            className="admin-table-row admin-table-head"
+            style={{ gridTemplateColumns: 'minmax(240px, 1.5fr) minmax(220px, 1.4fr) minmax(120px, 0.8fr) minmax(220px, 1.2fr)' }}
+          >
+            <span>Student &amp; Request</span>
+            <span>Instructor Reply</span>
+            <span>Status</span>
+            <span style={{ textAlign: 'right' }}>Actions</span>
+          </div>
+          {requests.map((r) => {
+            const draft = replyDrafts[r.id] !== undefined ? replyDrafts[r.id] : (r.admin_reply || '');
+            const statusColor =
+              r.status === 'resolved' || r.status === 'approved'
+                ? '#5dd37a'
+                : r.status === 'rejected'
+                  ? '#ff6b6b'
+                  : 'var(--gold)';
+            return (
+              <div
+                className="admin-table-row"
+                key={r.id}
+                style={{ gridTemplateColumns: 'minmax(240px, 1.5fr) minmax(220px, 1.4fr) minmax(120px, 0.8fr) minmax(220px, 1.2fr)' }}
+              >
+                <span>
+                  <b style={{ color: '#fff' }}>{r.student_name || 'Student'}</b>
+                  <small style={{ color: 'var(--gold)' }}>{r.student_email}</small>
+                  <small style={{ color: '#fff', whiteSpace: 'normal', marginTop: '0.25rem' }}>
+                    <strong>{r.request_type}:</strong> {r.message}
+                  </small>
+                  <small style={{ color: 'var(--text-secondary)' }}>
+                    {r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                  </small>
+                </span>
+                <span>
+                  <input
+                    type="text"
+                    placeholder="Write reply to student..."
+                    value={draft}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.65rem',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      background: 'rgba(0,0,0,0.35)',
+                      color: '#fff',
+                      fontSize: '0.82rem',
+                    }}
+                  />
+                </span>
+                <span>
+                  <span
+                    className="booking-badge"
+                    style={{
+                      display: 'inline-block',
+                      width: 'fit-content',
+                      textTransform: 'uppercase',
+                      color: statusColor,
+                      background: 'rgba(255,255,255,0.06)',
+                      fontWeight: 600,
+                    }}
                   >
-                    <CheckCircle size={15} />
+                    {r.status || 'pending'}
+                  </span>
+                </span>
+                <span className="admin-row-actions">
+                  <button
+                    type="button"
+                    className="admin-btn-action action-success"
+                    onClick={() => void onSave({ ...r, status: 'approved', admin_reply: draft, updated_at: new Date().toISOString() })}
+                  >
+                    <CheckCircle size={14} /> Approve
                   </button>
-                )}
-                <button title="Delete Request" onClick={() => onDelete(r.id)}>
-                  <Trash2 size={15} />
-                </button>
-              </span>
-            </div>
-          ))}
+                  <button
+                    type="button"
+                    className="admin-btn-action action-gold"
+                    onClick={() => void onSave({ ...r, status: 'resolved', admin_reply: draft, updated_at: new Date().toISOString() })}
+                  >
+                    <Check size={14} /> Resolve
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn-action action-danger"
+                    onClick={() => void onSave({ ...r, status: 'rejected', admin_reply: draft, updated_at: new Date().toISOString() })}
+                  >
+                    <XCircle size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn-icon danger"
+                    title="Delete Request"
+                    onClick={() => void onDelete(r.id)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>

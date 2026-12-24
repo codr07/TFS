@@ -22,6 +22,8 @@ const hasValidSecretKey = Boolean(
   supabaseSecretKey.startsWith('eyJ')
 );
 
+export const hasAdminSecretKey = hasValidSecretKey;
+
 export const supabaseAdmin = hasValidSecretKey
   ? createClient(supabaseUrl, supabaseSecretKey, {
       auth: {
@@ -31,5 +33,12 @@ export const supabaseAdmin = hasValidSecretKey
         detectSessionInUrl: false,
       },
     })
-  : supabase;
+  : createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        storageKey: 'sb-public-data-token',
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
 

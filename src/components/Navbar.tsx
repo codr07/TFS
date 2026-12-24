@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Home, Info, Guitar, BookOpen, Calendar, DollarSign, HelpCircle, Mail, Grip } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Menu, X } from 'lucide-react';
 
 const Navbar = () => {
   const location = useLocation();
   const normalizedPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  const isStandalone = 
-    normalizedPath === '/admissionform' || 
+  const isHome = normalizedPath === '/';
+  const isStandalone =
+    normalizedPath === '/admissionform' ||
     normalizedPath === '/feepayment' ||
     normalizedPath.startsWith('/admissionform/') ||
     normalizedPath.startsWith('/feepayment/') ||
@@ -16,12 +17,34 @@ const Navbar = () => {
 
   const [isMobile, setIsMobile] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  
+  const [hoveredPath, setHoveredPath] = useState<string | null>(null);
+  const [heroVisible, setHeroVisible] = useState(() => !isHome);
+
+  useEffect(() => {
+    if (!isHome) {
+      setHeroVisible(true);
+      return;
+    }
+
+    const handleVisibility = (e: Event) => {
+      const detail = (e as CustomEvent<{ visible?: boolean }>).detail;
+      if (typeof detail?.visible === 'boolean') {
+        setHeroVisible(detail.visible);
+      }
+    };
+
+    window.addEventListener('tfs:navbar-visibility', handleVisibility);
+    return () => window.removeEventListener('tfs:navbar-visibility', handleVisibility);
+  }, [isHome]);
+
   useEffect(() => {
     if (isStandalone) return;
-    // Only use iOS dock for actual mobile phones (<= 600px)
-    const handleResize = () => setIsMobile(window.innerWidth <= 600);
-    handleResize(); // Init
+    const handleResize = () => {
+      const mobile = window.innerWidth <= 860;
+      setIsMobile(mobile);
+      if (!mobile) setMenuOpen(false);
+    };
+    handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [isStandalone]);
@@ -31,131 +54,245 @@ const Navbar = () => {
   }
 
   const navLinks = [
-    { name: 'Home', path: '/', icon: <Home size={24} /> },
-    { name: 'About', path: '/about', icon: <Info size={24} /> },
-    { name: 'Classes', path: '/classes', icon: <Guitar size={24} /> },
-    { name: 'Curriculum', path: '/curriculum', icon: <BookOpen size={24} /> },
-    { name: 'Schedule', path: '/schedule', icon: <Calendar size={24} /> },
-    { name: 'Fees', path: '/fees', icon: <DollarSign size={24} /> },
-    { name: 'FAQ', path: '/faq', icon: <HelpCircle size={24} /> },
-    { name: 'Contact', path: '/contact', icon: <Mail size={24} /> },
+    { name: 'Classes', path: '/classes' },
+    { name: 'Curriculum', path: '/curriculum' },
+    { name: 'Schedule', path: '/schedule' },
+    { name: 'Fees', path: '/fees' },
   ];
 
-  // Mobile split: First 4 go to iOS dock, rest go to AssistiveTouch menu
-  const dockLinks = isMobile ? navLinks.slice(0, 4) : navLinks;
-  const menuLinks = isMobile ? navLinks.slice(4) : [];
+  const isVisible = !isHome || heroVisible;
+  const activeSliderPath = hoveredPath ?? (navLinks.some((l) => l.path === normalizedPath) ? normalizedPath : null);
 
   return (
-    <>
-      {/* The Dock */}
-      <div className={isMobile ? "ios-dock-wrapper" : "mac-dock-wrapper"}>
-        <nav className={isMobile ? "ios-dock" : "mac-dock"}>
-          {dockLinks.map((link) => {
-            const isActive = location.pathname === link.path;
-            return (
-              <Link 
-                key={link.path} 
-                to={link.path}
-                className={isMobile ? `ios-dock-icon ${isActive ? 'active' : ''}` : `mac-dock-icon ${isActive ? 'active' : ''}`}
-              >
-                {!isMobile && <span className="dock-tooltip">{link.name}</span>}
-                {link.icon}
-                {isMobile && <span className="ios-dock-label">{link.name}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* iPhone AssistiveTouch / Quick Access Floating Button */}
-      {isMobile && (
-        <div style={{ position: 'fixed', bottom: '100px', left: '20px', zIndex: 1000 }}>
-          
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.8, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.8, y: 20 }}
-                transition={{ type: "spring", bounce: 0.4, duration: 0.4 }}
-                style={{
-                  position: 'absolute',
-                  bottom: '70px',
-                  left: '0',
-                  background: 'rgba(30, 30, 35, 0.8)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  borderRadius: '24px',
-                  padding: '1rem',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: '1rem',
-                  boxShadow: '0 10px 40px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1)',
-                  border: '1px solid rgba(255,255,255,0.05)',
-                  width: '200px'
-                }}
-              >
-                {menuLinks.map((link) => (
-                  <Link
-                    key={link.path}
-                    to={link.path}
-                    onClick={() => setMenuOpen(false)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      color: location.pathname === link.path ? 'var(--gold)' : 'var(--text-secondary)',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <div style={{
-                      background: 'rgba(255,255,255,0.05)',
-                      padding: '0.75rem',
-                      borderRadius: '16px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '100%'
-                    }}>
-                      {link.icon}
-                    </div>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 500 }}>{link.name}</span>
-                  </Link>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setMenuOpen(!menuOpen)}
+    <header
+      style={{
+        position: 'fixed',
+        top: '0.85rem',
+        left: '50%',
+        width: 'min(1220px, calc(100vw - 1.5rem))',
+        zIndex: 900,
+        borderRadius: isMobile && menuOpen ? '24px' : '999px',
+        background: 'linear-gradient(135deg, rgba(22, 24, 32, 0.62) 0%, rgba(10, 12, 18, 0.48) 100%)',
+        backdropFilter: 'blur(28px) saturate(185%)',
+        WebkitBackdropFilter: 'blur(28px) saturate(185%)',
+        border: '1px solid rgba(255, 255, 255, 0.14)',
+        boxShadow:
+          '0 18px 45px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 24px rgba(212, 175, 55, 0.06)',
+        transform: isVisible ? 'translate(-50%, 0)' : 'translate(-50%, -140%)',
+        opacity: isVisible ? 1 : 0,
+        pointerEvents: isVisible ? 'auto' : 'none',
+        transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease',
+      }}
+    >
+      <div
+        style={{
+          padding: '0.52rem 0.65rem 0.52rem clamp(1rem, 2.5vw, 1.45rem)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+        }}
+      >
+        {/* Brand */}
+        <Link
+          to="/"
+          onClick={() => setMenuOpen(false)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            textDecoration: 'none',
+            minWidth: 0,
+          }}
+        >
+          <img
+            src="/images/logo_t.png"
+            alt="The Fretboard Society"
+            style={{ height: '28px', width: 'auto', flexShrink: 0 }}
+          />
+          <span
             style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              background: 'rgba(20,20,20,0.8)',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
-              border: '2px solid rgba(255,255,255,0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
-              color: 'var(--text-primary)'
+              color: '#f6eedc',
+              fontWeight: 700,
+              fontSize: '0.84rem',
+              letterSpacing: '0.07em',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            {/* Assistive Touch internal circles pattern */}
-            <div style={{ position: 'relative', width: '24px', height: '24px' }}>
-              <motion.div animate={{ rotate: menuOpen ? 45 : 0 }} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Grip size={28} color={menuOpen ? "var(--gold)" : "white"} />
-              </motion.div>
-            </div>
-          </motion.button>
+            THE FRETBOARD SOCIETY
+          </span>
+        </Link>
+
+        {/* Curved-Inward Recessed Sliding Menu Track (Desktop) */}
+        {!isMobile && (
+          <nav
+            aria-label="Primary navigation"
+            onMouseLeave={() => setHoveredPath(null)}
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              padding: '0.28rem 0.35rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.56) 0%, rgba(255, 255, 255, 0.04) 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              boxShadow:
+                'inset 0 4px 12px rgba(0, 0, 0, 0.82), inset 0 -1px 0 rgba(255, 255, 255, 0.16), 0 1px 0 rgba(255, 255, 255, 0.05)',
+            }}
+          >
+            {navLinks.map((link) => {
+              const isSelected = activeSliderPath === link.path;
+              const isRouteActive = normalizedPath === link.path;
+              return (
+                <Link
+                  key={link.path}
+                  to={link.path}
+                  onMouseEnter={() => setHoveredPath(link.path)}
+                  style={{
+                    position: 'relative',
+                    padding: '0.48rem 1.2rem',
+                    borderRadius: '999px',
+                    color: isSelected || isRouteActive ? '#f3da8b' : 'rgba(255, 255, 255, 0.8)',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    lineHeight: 1.2,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                    transition: 'color 0.2s ease',
+                    zIndex: 1,
+                  }}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="tfs-nav-slider-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: '999px',
+                        background:
+                          'linear-gradient(180deg, rgba(212, 175, 55, 0.3) 0%, rgba(212, 175, 55, 0.12) 100%)',
+                        border: '1px solid rgba(212, 175, 55, 0.48)',
+                        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                        zIndex: -1,
+                      }}
+                    />
+                  )}
+                  <motion.span
+                    style={{ display: 'inline-block' }}
+                    animate={{ y: isSelected ? -0.5 : 0 }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    {link.name}
+                  </motion.span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Right Actions / Mobile Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
+          <Link
+            to="/admissionform"
+            onClick={() => setMenuOpen(false)}
+            className="tfs-btn-gold"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0.56rem 1.25rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, #f0d788 0%, #d4af37 100%)',
+              color: '#08090c',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 6px 18px rgba(212, 175, 55, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+            }}
+          >
+            Apply now
+          </Link>
+
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '36px',
+                height: '36px',
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: '#fff',
+                cursor: 'pointer',
+              }}
+            >
+              {menuOpen ? <X size={17} /> : <Menu size={17} />}
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Mobile Dropdown Drawer with Recessed Slider */}
+      {isMobile && menuOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          style={{
+            padding: '0.75rem 1rem 1rem',
+            borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.45rem',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              overflowX: 'auto',
+              gap: '0.3rem',
+              padding: '0.3rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(255, 255, 255, 0.04) 100%)',
+              boxShadow: 'inset 0 3px 10px rgba(0, 0, 0, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.12)',
+            }}
+          >
+            {navLinks.map((link) => {
+              const isActive = normalizedPath === link.path;
+              return (
+                <Link
+                  key={link.path}
+                  to={link.path}
+                  onClick={() => setMenuOpen(false)}
+                  style={{
+                    flex: '1 0 auto',
+                    textAlign: 'center',
+                    padding: '0.5rem 0.85rem',
+                    borderRadius: '999px',
+                    background: isActive ? 'rgba(212, 175, 55, 0.22)' : 'transparent',
+                    border: isActive ? '1px solid rgba(212, 175, 55, 0.4)' : '1px solid transparent',
+                    color: isActive ? '#ebd082' : '#fff',
+                    fontSize: '0.86rem',
+                    fontWeight: isActive ? 600 : 500,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       )}
-    </>
+    </header>
   );
 };
 

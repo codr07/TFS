@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import Layout from './components/Layout';
@@ -36,7 +36,12 @@ function App() {
   return (
     <>
       <SeoManager />
-      <AnimatePresence>
+      <AnimatePresence
+        onExitComplete={() => {
+          (window as unknown as { __tfsPreloaderDone?: boolean }).__tfsPreloaderDone = true;
+          window.dispatchEvent(new Event('tfs:preloader-done'));
+        }}
+      >
         {loading && <Preloader key="preloader" />}
       </AnimatePresence>
       
@@ -56,6 +61,7 @@ function App() {
             <Route path="login" element={<Login />} />
             <Route path="tfs-students/login" element={<Login expectedRole="student" redirectPath="/tfs-students" />} />
             <Route path="tfscontrol/login" element={<Login expectedRole="admin" redirectPath="/tfscontrol" />} />
+            <Route path="tfs-control/login" element={<Navigate to="/tfscontrol/login" replace />} />
             
             {/* Admin Route */}
             <Route path="tfscontrol" element={
@@ -63,6 +69,7 @@ function App() {
                 <TfsControl />
               </ProtectedRoute>
             } />
+            <Route path="tfs-control" element={<Navigate to="/tfscontrol" replace />} />
 
             {/* Protected Student Route */}
             <Route path="tfs-students" element={

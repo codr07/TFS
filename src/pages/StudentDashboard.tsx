@@ -254,7 +254,7 @@ export const StudentDashboard = () => {
             class_schedule: newRecord.class_schedule,
             status: 'active',
           }, { onConflict: 'email' });
-        } catch {}
+        } catch { }
 
         loadedProfile = newRecord;
       }
@@ -323,7 +323,7 @@ export const StudentDashboard = () => {
             return Array.from(map.values());
           });
         }
-      }).catch(() => {});
+      }).catch(() => { });
 
       // Also check Supabase payments table
       try {
@@ -357,7 +357,7 @@ export const StudentDashboard = () => {
             }
           }
         }
-      } catch {}
+      } catch { }
 
       setMyPayments(myFilteredPayments);
 
@@ -454,10 +454,38 @@ export const StudentDashboard = () => {
 
   // Next Upcoming Lesson calculation based on student schedule
   const upcomingLesson = useMemo(() => {
-    const slotStr = student?.preferred_schedule || (scheduleList[0] ? `${scheduleList[0].day_label} — ${scheduleList[0].time_label}` : 'Friday — 8:00 PM');
-    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const slotStr = student?.preferred_schedule || (scheduleList[0] ? `${scheduleList[0].day_label} — ${scheduleList[0].time_label}` : 'Sunday — 10:00 AM');
     const slotLower = slotStr.toLowerCase();
 
+    // Check if an explicit date is embedded (e.g. "2026-12-27" or "27 Dec 2026" or "Dec 27, 2026")
+    const isoMatch = slotStr.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+    const textDateMatch = slotStr.match(/\b(\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{4})?|[A-Za-z]{3,9}\s+\d{1,2}(?:,?\s+\d{4})?)\b/);
+    let parsedExplicitDate: Date | null = null;
+    if (isoMatch) {
+      const d = new Date(`${isoMatch[1]}T00:00:00`);
+      if (!Number.isNaN(d.getTime())) parsedExplicitDate = d;
+    } else if (textDateMatch) {
+      const raw = textDateMatch[1].match(/\d{4}/) ? textDateMatch[1] : `${textDateMatch[1]} ${currentDate.getFullYear()}`;
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) parsedExplicitDate = d;
+    }
+
+    if (parsedExplicitDate) {
+      const todayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+      const targetStart = new Date(parsedExplicitDate.getFullYear(), parsedExplicitDate.getMonth(), parsedExplicitDate.getDate());
+      const diffDays = Math.round((targetStart.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays >= 0) {
+        const dateFormatted = targetStart.toLocaleDateString('en-IN', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        });
+        const countdownText = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : `In ${diffDays} days`;
+        return { label: slotStr, dateFormatted, countdownText };
+      }
+    }
+
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     let targetDayIndex = -1;
     for (let i = 0; i < dayNames.length; i++) {
       if (slotLower.includes(dayNames[i])) {
@@ -472,7 +500,7 @@ export const StudentDashboard = () => {
 
     const currentDay = currentDate.getDay();
     let daysUntil = (targetDayIndex - currentDay + 7) % 7;
-    if (daysUntil === 0) daysUntil = 7; // next week's session if today is already passed
+    if (daysUntil === 0) daysUntil = 7;
 
     const nextDate = new Date(currentDate);
     nextDate.setDate(currentDate.getDate() + daysUntil);
@@ -502,7 +530,7 @@ export const StudentDashboard = () => {
       const updated: Record<string, 'not_started' | 'in_progress' | 'mastered'> = { ...prev, [moduleId]: next };
       try {
         localStorage.setItem(`tfs_progress_${user.id}`, JSON.stringify(updated));
-      } catch {}
+      } catch { }
       return updated;
     });
   };
@@ -583,27 +611,39 @@ export const StudentDashboard = () => {
               {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div>
-              <p className="student-kicker">Mastery Dashboard</p>
-              <h1>{displayName}</h1>
-              <p className="student-muted" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.65rem)', marginBottom: '0.35rem' }}>{displayName}</h1>
+              <p className="student-muted" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', margin: 0 }}>
                 <span className="booking-badge" style={{ background: 'rgba(212,175,55,0.15)', color: 'var(--gold)', fontWeight: 600 }}>
                   {studentIdBadge}
                 </span>
-                <span>• Track: <b style={{ color: '#fff' }}>{student?.curriculum || 'Guitar'}</b></span>
-                <span>• Plan: <b style={{ color: 'var(--gold)' }}>{dynamicFeeSummary.basePlanName}</b></span>
+                <span>Track: <b style={{ color: '#fff' }}>{student?.curriculum || 'Guitar'}</b></span>
+                <span>Plan: <b style={{ color: 'var(--gold)' }}>{dynamicFeeSummary.basePlanName}</b></span>
               </p>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
-              className="student-text-button"
+              type="button"
+              className="tfs-btn-ghost"
               onClick={() => void fetchStudentData()}
               title="Sync live student data"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--gold)', background: 'rgba(212,175,55,0.1)', padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(212,175,55,0.25)' }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                color: 'var(--gold)',
+                background: 'rgba(212,175,55,0.1)',
+                padding: '0.5rem 1rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(212,175,55,0.3)',
+                cursor: 'pointer',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+              }}
             >
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Sync Database
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Sync
             </button>
-            <div className="student-profile" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <div className="student-profile" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <div className="portal-avatar-wrap" style={{ width: '32px', height: '32px' }}>
                 {student?.avatar_url ? (
                   <img src={student.avatar_url} alt={displayName} className="portal-avatar-img" />
@@ -621,7 +661,7 @@ export const StudentDashboard = () => {
               type="button"
               className="portal-btn-secondary"
               onClick={signOut}
-              style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ padding: '0.48rem 0.95rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
             >
               <LogOut size={14} /> Sign out
             </button>
@@ -629,15 +669,15 @@ export const StudentDashboard = () => {
         </header>
 
         {notice && (
-          <div className="student-notice animate-fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', background: 'rgba(40,167,69,0.15)', border: '1px solid rgba(40,167,69,0.3)', padding: '0.75rem 1rem', borderRadius: '8px', color: '#5dd37a' }}>
+          <div className="student-notice">
             <Check size={18} />
-            {notice}
+            <span>{notice}</span>
           </div>
         )}
         {error && (
-          <div className="student-notice animate-fade-in" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', background: 'rgba(220,53,69,0.15)', border: '1px solid rgba(220,53,69,0.3)', padding: '0.75rem 1rem', borderRadius: '8px', color: '#ff6b6b' }}>
+          <div className="student-error">
             <X size={18} />
-            {error}
+            <span>{error}</span>
           </div>
         )}
 
@@ -864,16 +904,16 @@ const OverviewTab = ({
     <>
       <section className="student-hero">
         <div>
-          <p className="student-kicker">Active Scholar • {displayName}</p>
-          <h2>{track} Enrolment</h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--gold)', fontWeight: 600 }}>Active Scholar — {displayName}</span>
+          <h2 style={{ marginTop: '0.35rem' }}>{track} Enrolment</h2>
           <p style={{ maxWidth: '640px', lineHeight: '1.6' }}>
-            Registered in <b>{dynamicFeeSummary.basePlanName}</b> (₹{dynamicFeeSummary.totalAmount.toLocaleString('en-IN')}/mo). 
-            Structured one-to-one guitar &amp; ukulele lessons crafted for fluent musical expression.
+            Registered in <b>{dynamicFeeSummary.basePlanName}</b> (₹{dynamicFeeSummary.totalAmount.toLocaleString('en-IN')}/mo).
+            Structured one-to-one guitar and ukulele lessons crafted for fluent musical expression.
           </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' }}>
           <span className="student-plan-status" style={{ background: '#5dd37a22', color: '#5dd37a', border: '1px solid #5dd37a55' }}>
-            ● Verified Enrolment
+            Verified Enrolment
           </span>
           <small style={{ color: 'var(--gold)', fontFamily: 'monospace', fontWeight: 600 }}>{studentIdBadge}</small>
         </div>
@@ -1073,13 +1113,21 @@ const StudentIdCardTab = ({
         return;
       }
 
-      // Deep dark luxury background
+      // Deep obsidian dark background
       const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#0f1116');
-      grad.addColorStop(0.5, '#171922');
-      grad.addColorStop(1, '#0b0c0f');
+      grad.addColorStop(0, '#050608');
+      grad.addColorStop(0.5, '#0b0d13');
+      grad.addColorStop(1, '#050608');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
+
+      // TFS Logo Watermark in center-right
+      if (logoImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.065;
+        ctx.drawImage(logoImg, w / 2 - 190, h / 2 - 170, 380, 380);
+        ctx.restore();
+      }
 
       // Gold Outer Borders
       ctx.lineWidth = 14;
@@ -1197,7 +1245,7 @@ const StudentIdCardTab = ({
       ctx.fillStyle = '#9e9fa5';
       ctx.font = '15px "Inter", sans-serif';
       ctx.fillText(`Date of Issue: ${new Date(student?.created_at || Date.now()).toLocaleDateString('en-IN')}  •  Valid Academic Year 2026-2027`, 65, 618);
-      ctx.fillText('Issued by The Fretboard Society Academy • Kolkata, India', 65, 646);
+      ctx.fillText('Issued by The Fretboard Society Academy • Bengaluru, India', 65, 646);
       ctx.fillStyle = '#d4af37';
       ctx.fillText(`Scholar Contact: ${student?.phone_number || student?.email || 'Academy Member'}`, 65, 674);
 
@@ -1210,22 +1258,44 @@ const StudentIdCardTab = ({
         barcodeX += bw + 3;
       }
 
-      // Footer Right - Verified Signature Box
+      // Footer Right - Verified Signature Box (convert dark ink to crisp ivory for dark bg)
       const sigBoxW = 340;
       const sigBoxH = 125;
       const sigBoxX = w - 400;
       const sigBoxY = 595;
 
-      ctx.fillStyle = 'rgba(212, 175, 55, 0.05)';
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.06)';
       ctx.fillRect(sigBoxX, sigBoxY, sigBoxW, sigBoxH);
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = 'rgba(212, 175, 55, 0.6)';
       ctx.strokeRect(sigBoxX, sigBoxY, sigBoxW, sigBoxH);
-      ctx.setLineDash([]); // Reset dash
+      ctx.setLineDash([]);
 
       if (signImg) {
-        ctx.drawImage(signImg, sigBoxX + (sigBoxW - 170) / 2, sigBoxY + 8, 170, 50);
+        const sigCanvas = document.createElement('canvas');
+        sigCanvas.width = signImg.width || 300;
+        sigCanvas.height = signImg.height || 100;
+        const sCtx = sigCanvas.getContext('2d');
+        if (sCtx) {
+          sCtx.drawImage(signImg, 0, 0);
+          const sData = sCtx.getImageData(0, 0, sigCanvas.width, sigCanvas.height);
+          const d = sData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] > 20) {
+              const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+              if (lum < 210) {
+                d[i] = 246;
+                d[i + 1] = 238;
+                d[i + 2] = 220;
+              }
+            }
+          }
+          sCtx.putImageData(sData, 0, 0);
+          ctx.drawImage(sigCanvas, sigBoxX + (sigBoxW - 170) / 2, sigBoxY + 8, 170, 50);
+        } else {
+          ctx.drawImage(signImg, sigBoxX + (sigBoxW - 170) / 2, sigBoxY + 8, 170, 50);
+        }
       }
 
       ctx.strokeStyle = 'rgba(212, 175, 55, 0.4)';
@@ -1238,11 +1308,11 @@ const StudentIdCardTab = ({
       ctx.fillStyle = '#d4af37';
       ctx.font = 'bold 15px "Inter", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Sankha Subhra Ghosh', sigBoxX + sigBoxW / 2, sigBoxY + 85);
+      ctx.fillText('Sankha Saha', sigBoxX + sigBoxW / 2, sigBoxY + 85);
 
       ctx.fillStyle = '#9e9fa5';
       ctx.font = '12px "Inter", sans-serif';
-      ctx.fillText('Founder & Lead Instructor • TFS', sigBoxX + sigBoxW / 2, sigBoxY + 101);
+      ctx.fillText('Director & Lead Instructor • TFS', sigBoxX + sigBoxW / 2, sigBoxY + 101);
 
       ctx.fillStyle = '#5dd37a';
       ctx.font = 'bold 11px "Inter", sans-serif';
@@ -1288,14 +1358,14 @@ const StudentIdCardTab = ({
         </div>
       </div>
 
-      {/* Interactive Card */}
+      {/* Redesigned Dark Obsidian Interactive ID Card with TFS Logo Watermark */}
       <div
         ref={cardRef}
         style={{
-          background: 'linear-gradient(135deg, #111319 0%, #1a1d26 50%, #0c0d11 100%)',
-          borderRadius: '20px',
-          border: '2px solid var(--gold)',
-          boxShadow: '0 25px 60px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(212,175,55,0.3)',
+          background: 'radial-gradient(circle at 12% 10%, rgba(212, 175, 55, 0.14) 0%, #050608 45%, #090b10 100%)',
+          borderRadius: '22px',
+          border: '2px solid rgba(212, 175, 55, 0.85)',
+          boxShadow: '0 28px 70px rgba(0,0,0,0.82), inset 0 0 0 1px rgba(212,175,55,0.22)',
           padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
           position: 'relative',
           overflow: 'hidden',
@@ -1303,9 +1373,23 @@ const StudentIdCardTab = ({
           boxSizing: 'border-box',
         }}
       >
-        <div style={{ position: 'absolute', right: '-30px', bottom: '-40px', opacity: 0.05, pointerEvents: 'none' }}>
-          <Guitar size={320} />
-        </div>
+        {/* Official TFS Logo Watermark */}
+        <img
+          src="/images/logo_t.png"
+          alt=""
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 'clamp(220px, 38%, 340px)',
+            height: 'auto',
+            opacity: 0.065,
+            pointerEvents: 'none',
+            userSelect: 'none',
+          }}
+        />
 
         {/* Card Header with Official TFS Logo */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(212,175,55,0.3)', paddingBottom: '1.25rem', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -1419,35 +1503,35 @@ const StudentIdCardTab = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
-            {/* Official Director Signature Stamp Box */}
+            {/* Official Director Signature Stamp Box (Crisp White/Ivory Signature on Dark Bg) */}
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                background: 'rgba(212, 175, 55, 0.05)',
-                border: '1px dashed rgba(212, 175, 55, 0.45)',
-                borderRadius: '8px',
-                padding: '0.35rem 0.85rem',
-                minWidth: '155px',
+                background: 'rgba(10, 12, 16, 0.85)',
+                border: '1px solid rgba(212, 175, 55, 0.45)',
+                borderRadius: '12px',
+                padding: '0.45rem 1rem',
+                minWidth: '175px',
               }}
             >
               <img
                 src="/images/sign.png"
                 alt="Director's Signature"
                 style={{
-                  height: '36px',
-                  maxWidth: '130px',
+                  height: '38px',
+                  maxWidth: '140px',
                   objectFit: 'contain',
-                  filter: 'invert(1) brightness(1.7) contrast(1.15) drop-shadow(0 0 2px rgba(212,175,55,0.5))',
+                  filter: 'brightness(0) invert(1) drop-shadow(0 0 3px rgba(235, 208, 130, 0.65))',
                 }}
               />
-              <div style={{ borderTop: '1px solid rgba(212, 175, 55, 0.4)', width: '100%', marginTop: '0.15rem', paddingTop: '0.2rem', textAlign: 'center' }}>
-                <span style={{ color: 'var(--gold)', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', display: 'block' }}>
-                  Sankha Subhra Ghosh
+              <div style={{ borderTop: '1px solid rgba(212, 175, 55, 0.45)', width: '100%', marginTop: '0.2rem', paddingTop: '0.25rem', textAlign: 'center' }}>
+                <span style={{ color: '#ebd082', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', display: 'block' }}>
+                  Sankha Saha
                 </span>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.58rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                  Authorized Signatory • Director
+                <span style={{ color: 'rgba(244, 239, 230, 0.68)', fontSize: '0.6rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Director · Authorized Signatory
                 </span>
               </div>
             </div>
@@ -1566,72 +1650,128 @@ const ProfileEditTab = ({
   };
 
   return (
-    <div style={{ maxWidth: '780px', margin: '0 auto' }}>
-      <section className="student-panel">
-        <div className="student-panel-heading">
-          <div>
-            <p className="student-kicker">Account Information</p>
-            <h2>Edit Student Profile</h2>
+    <div style={{ maxWidth: '820px', margin: '0 auto' }}>
+      <section
+        className="student-panel"
+        style={{
+          background: '#0b0e14',
+          border: '1px solid rgba(212,175,55,0.18)',
+          borderRadius: '20px',
+          padding: 'clamp(1.25rem, 3vw, 2rem)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            flexWrap: 'wrap',
+            paddingBottom: '1.25rem',
+            marginBottom: '1.5rem',
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <div
+              style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '12px',
+                background: 'rgba(212,175,55,0.12)',
+                border: '1px solid rgba(212,175,55,0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ebd082',
+                flexShrink: 0,
+              }}
+            >
+              <UserRound size={20} />
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.35rem', color: '#fff' }}>
+                Edit Student Profile
+              </h2>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: 'rgba(255,255,255,0.62)' }}>
+                Personal details, photo, and track preferences sync directly with the academy database.
+              </p>
+            </div>
           </div>
-          <UserRound size={22} style={{ color: 'var(--gold)' }} />
+          <span
+            style={{
+              padding: '0.35rem 0.85rem',
+              borderRadius: '999px',
+              background: 'rgba(7, 20, 17, 0.9)',
+              border: '1px solid rgba(93, 211, 122, 0.35)',
+              color: '#5dd37a',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+            }}
+          >
+            Database Synced
+          </span>
         </div>
-        <p className="student-muted" style={{ marginBottom: '1.75rem' }}>
-          Personal details, photo, and preferences update instantly in your database record.
-        </p>
 
         {/* Profile Picture Upload Card */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '1.5rem',
-            padding: '1.25rem',
-            borderRadius: '12px',
-            background: 'rgba(212,175,55,0.06)',
-            border: '1px solid rgba(212,175,55,0.25)',
+            gap: '1.25rem',
+            padding: '1.15rem 1.25rem',
+            borderRadius: '16px',
+            background: '#050608',
+            border: '1px solid rgba(212,175,55,0.22)',
             marginBottom: '1.75rem',
             flexWrap: 'wrap',
           }}
         >
-          <div className="portal-avatar-wrap" style={{ width: '84px', height: '84px' }}>
+          <div className="portal-avatar-wrap" style={{ width: '78px', height: '78px', flexShrink: 0 }}>
             {avatarUrl ? (
               <img src={avatarUrl} alt="Avatar" className="portal-avatar-img" />
             ) : (
-              <div className="portal-avatar-initials" style={{ width: '84px', height: '84px', fontSize: '2rem' }}>
+              <div className="portal-avatar-initials" style={{ width: '78px', height: '78px', fontSize: '1.85rem' }}>
                 {(firstName || student.first_name || 'S').charAt(0).toUpperCase()}
               </div>
             )}
           </div>
-          <div style={{ flex: '1 1 240px' }}>
-            <b style={{ color: '#fff', fontSize: '1.05rem', display: 'block', marginBottom: '0.25rem' }}>
-              Student Profile Picture &amp; Pass Photo
-            </b>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0 0 0.75rem' }}>
-              Your photo is displayed on your Official Student Pass, header, and instructor portfolio.
+          <div style={{ flex: '1 1 220px' }}>
+            <div style={{ fontWeight: 600, color: '#fff', fontSize: '0.96rem', marginBottom: '0.2rem' }}>
+              {firstName || student.first_name || 'Student'} {lastName || student.last_name || ''}
+            </div>
+            <p style={{ margin: '0 0 0.75rem', fontSize: '0.78rem', color: 'rgba(255,255,255,0.58)' }}>
+              Passport-style photo displayed on your Digital Student ID Card and Academy Roster.
             </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelect}
+              style={{ display: 'none' }}
+            />
             <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoSelect}
-                style={{ display: 'none' }}
-              />
               <button
                 type="button"
-                className="portal-btn-secondary"
+                className="tfs-btn-gold"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingPhoto}
-                style={{ padding: '0.5rem 1rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                style={{ padding: '0.52rem 1.05rem', fontSize: '0.82rem', borderRadius: '999px' }}
               >
                 <Camera size={15} /> {uploadingPhoto ? 'Processing...' : avatarUrl ? 'Change Photo' : 'Upload Photo'}
               </button>
               {avatarUrl && (
                 <button
                   type="button"
-                  className="portal-btn-secondary"
+                  className="tfs-btn-ghost"
                   onClick={() => setAvatarUrl('')}
-                  style={{ padding: '0.5rem 0.85rem', fontSize: '0.82rem', color: '#ff6b6b', borderColor: 'rgba(220,53,69,0.3)' }}
+                  style={{
+                    padding: '0.52rem 1rem',
+                    fontSize: '0.82rem',
+                    borderRadius: '999px',
+                    color: '#ff7b7b',
+                    borderColor: 'rgba(255, 107, 107, 0.35)',
+                  }}
                 >
                   <X size={14} /> Remove
                 </button>
@@ -1640,200 +1780,241 @@ const ProfileEditTab = ({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            First Name *
-            <input
-              required
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
-
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Last Name *
-            <input
-              required
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
-
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Registered Email Address (Locked)
-            <input
-              disabled
-              value={student.email}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '8px', color: 'var(--text-secondary)', font: 'inherit', cursor: 'not-allowed' }}
-            />
-          </label>
-
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Phone / WhatsApp Number *
-            <input
-              required
-              type="tel"
-              placeholder="+91 98765 43210"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
-
-          {/* Dynamic Curriculum Track Selection */}
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--gold)', fontWeight: 600 }}>
-            Curriculum Track (Database Synced) *
-            <select
-              value={curriculum}
-              onChange={(e) => setCurriculum(e.target.value)}
-              style={{ padding: '0.85rem', background: '#111', border: '1px solid var(--gold)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            >
-              {dynamicTracks.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* LOCKED TUITION PLAN (Per Requirement: Cannot be changed from portal; request only) */}
-          <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem' }}>
-            <span style={{ color: 'var(--gold)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Lock size={14} /> Fixed Tuition Plan (Academy Enrolment)
-            </span>
-            <div
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1.75rem' }}>
+          {/* Section 1: Personal & Contact */}
+          <div>
+            <h3
               style={{
-                padding: '0.85rem',
-                background: 'rgba(212,175,55,0.06)',
-                border: '1px solid rgba(212,175,55,0.25)',
-                borderRadius: '8px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.75rem',
+                margin: '0 0 0.9rem',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: '0.95rem',
+                color: '#ebd082',
+                fontWeight: 600,
               }}
             >
-              <div>
-                <b style={{ color: '#fff', fontSize: '0.92rem', display: 'block' }}>{classSchedule}</b>
-                <small style={{ color: 'var(--gold)' }}>
-                  ₹{(student.monthly_fee || 1500).toLocaleString('en-IN')}/month
-                </small>
-              </div>
-              {onNavigateToRequests && (
-                <button
-                  type="button"
-                  className="student-text-button"
-                  onClick={onNavigateToRequests}
-                  style={{ fontSize: '0.78rem', color: 'var(--gold)', textDecoration: 'underline', padding: 0 }}
-                >
-                  Request Change →
-                </button>
-              )}
+              Personal &amp; Contact Details
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                First Name *
+                <input
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Last Name *
+                <input
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Registered Email (Locked)
+                <input
+                  disabled
+                  value={student.email}
+                  style={{ padding: '0.85rem 1rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '10px', color: 'rgba(255,255,255,0.48)', font: 'inherit', cursor: 'not-allowed' }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Phone / WhatsApp Number *
+                <input
+                  required
+                  type="tel"
+                  placeholder="+91 98765 43210"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Profession / Student Status
+                <input
+                  placeholder="e.g. Software Engineer, College Student"
+                  value={profession}
+                  onChange={(e) => setProfession(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Home / Delivery Address
+                <input
+                  placeholder="Street, Area, City, PIN Code"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
             </div>
-            <small style={{ color: 'var(--text-secondary)', fontSize: '0.72rem' }}>
-              Tuition fee is fixed for your profile. To switch fee tiers or plans, submit a request.
-            </small>
           </div>
 
-          {/* LOCKED BATCH SCHEDULE WINDOW (Per Requirement: Controlled only by Admin; student can request change) */}
-          <div style={{ gridColumn: '1 / -1', display: 'grid', gap: '0.4rem', fontSize: '0.85rem' }}>
-            <span style={{ color: 'var(--gold)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Lock size={14} /> Preferred Batch Schedule Window (Admin Controlled)
-            </span>
-            <div
+          {/* Section 2: Academy Enrolment & Schedule */}
+          <div style={{ paddingTop: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+            <h3
               style={{
-                padding: '0.85rem 1rem',
-                background: 'rgba(212,175,55,0.06)',
-                border: '1px solid rgba(212,175,55,0.25)',
-                borderRadius: '8px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
+                margin: '0 0 0.9rem',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: '0.95rem',
+                color: '#ebd082',
+                fontWeight: 600,
               }}
             >
-              <div>
-                <b style={{ color: '#fff', fontSize: '0.92rem', display: 'block' }}>
-                  {preferredSchedule || 'Sunday — 10:00 AM – 1:00 PM'}
-                </b>
-                <small style={{ color: '#5dd37a', fontSize: '0.75rem' }}>
-                  Admin-assigned lesson timing &amp; next class slot
-                </small>
-              </div>
-              {onNavigateToRequests && (
-                <button
-                  type="button"
-                  className="student-text-button"
-                  onClick={onNavigateToRequests}
-                  style={{ fontSize: '0.78rem', color: 'var(--gold)', textDecoration: 'underline', padding: 0 }}
+              Academy Track &amp; Enrolment
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <label style={{ gridColumn: '1 / -1', display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: '#ebd082', fontWeight: 600 }}>
+                Curriculum Track *
+                <select
+                  value={curriculum}
+                  onChange={(e) => setCurriculum(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(212,175,55,0.45)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
                 >
-                  Request Schedule Change →
-                </button>
-              )}
+                  {dynamicTracks.map((t) => (
+                    <option key={t} value={t} style={{ background: '#0b0e14' }}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* LOCKED TUITION PLAN */}
+              <div
+                style={{
+                  padding: '1rem',
+                  background: '#050608',
+                  border: '1px solid rgba(212,175,55,0.22)',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                }}
+              >
+                <div>
+                  <span style={{ color: '#ebd082', fontWeight: 600, fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.4rem' }}>
+                    <Lock size={13} /> Fixed Tuition Plan
+                  </span>
+                  <strong style={{ color: '#fff', fontSize: '0.94rem', display: 'block' }}>{classSchedule}</strong>
+                  <span style={{ color: '#d4af37', fontSize: '0.84rem', fontWeight: 600 }}>
+                    ₹{(student.monthly_fee || 1500).toLocaleString('en-IN')}/month
+                  </span>
+                </div>
+                {onNavigateToRequests && (
+                  <button
+                    type="button"
+                    className="tfs-btn-ghost"
+                    onClick={onNavigateToRequests}
+                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem', borderRadius: '999px', alignSelf: 'flex-start' }}
+                  >
+                    Request Plan Change
+                  </button>
+                )}
+              </div>
+
+              {/* LOCKED BATCH SCHEDULE WINDOW */}
+              <div
+                style={{
+                  padding: '1rem',
+                  background: '#050608',
+                  border: '1px solid rgba(212,175,55,0.22)',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                }}
+              >
+                <div>
+                  <span style={{ color: '#ebd082', fontWeight: 600, fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.4rem' }}>
+                    <Lock size={13} /> Batch Schedule Window
+                  </span>
+                  <strong style={{ color: '#fff', fontSize: '0.94rem', display: 'block' }}>
+                    {preferredSchedule || 'Sunday — 10:00 AM – 1:00 PM'}
+                  </strong>
+                  <span style={{ color: '#5dd37a', fontSize: '0.76rem' }}>
+                    Admin-assigned lesson timing
+                  </span>
+                </div>
+                {onNavigateToRequests && (
+                  <button
+                    type="button"
+                    className="tfs-btn-ghost"
+                    onClick={onNavigateToRequests}
+                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem', borderRadius: '999px', alignSelf: 'flex-start' }}
+                  >
+                    Request Schedule Change
+                  </button>
+                )}
+              </div>
             </div>
-            <small style={{ color: 'var(--text-secondary)', fontSize: '0.72rem' }}>
-              Batch schedule windows are fixed by the academy instructor. To request a reschedule or makeup session, tap Request Schedule Change.
-            </small>
           </div>
 
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Profession / Student Status
-            <input
-              placeholder="e.g. Software Engineer, College Student"
-              value={profession}
-              onChange={(e) => setProfession(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
+          {/* Section 3: Emergency & Musical Background */}
+          <div style={{ paddingTop: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+            <h3
+              style={{
+                margin: '0 0 0.9rem',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: '0.95rem',
+                color: '#ebd082',
+                fontWeight: 600,
+              }}
+            >
+              Emergency Contact &amp; Musical Notes
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Emergency Contact Name
+                <input
+                  placeholder="Parent / Guardian / Spouse"
+                  value={emergencyContact}
+                  onChange={(e) => setEmergencyContact(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
 
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Home / Delivery Address
-            <input
-              placeholder="Street, Area, City, PIN Code"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
+              <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Emergency Phone Number
+                <input
+                  type="tel"
+                  placeholder="+91 98765 00000"
+                  value={emergencyPhone}
+                  onChange={(e) => setEmergencyPhone(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit' }}
+                />
+              </label>
 
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Emergency Contact Name
-            <input
-              placeholder="Parent / Guardian / Spouse"
-              value={emergencyContact}
-              onChange={(e) => setEmergencyContact(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
+              <label style={{ gridColumn: '1 / -1', display: 'grid', gap: '0.4rem', fontSize: '0.82rem', color: 'rgba(255,255,255,0.72)' }}>
+                Bio / Musical Experience
+                <textarea
+                  rows={3}
+                  placeholder="Tell your instructor about your musical background, favorite artists, or instruments you play."
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  style={{ padding: '0.85rem 1rem', background: '#050608', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '10px', color: '#fff', font: 'inherit', resize: 'vertical' }}
+                />
+              </label>
+            </div>
+          </div>
 
-          <label style={{ display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Emergency Phone Number
-            <input
-              type="tel"
-              placeholder="+91 98765 00000"
-              value={emergencyPhone}
-              onChange={(e) => setEmergencyPhone(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit' }}
-            />
-          </label>
-
-          <label style={{ gridColumn: '1 / -1', display: 'grid', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Bio / Musical Experience
-            <textarea
-              rows={2}
-              placeholder="Tell your instructor about your musical background, favorite artists, or instruments you play."
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', color: '#fff', font: 'inherit', resize: 'vertical' }}
-            />
-          </label>
-
-          <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', marginTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1.25rem' }}>
-            <button className="student-save-btn" type="submit" disabled={saving}>
-              <Check size={18} /> {saving ? 'Syncing with Database...' : 'Save Profile Changes'}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1.25rem' }}>
+            <button
+              className="tfs-btn-gold"
+              type="submit"
+              disabled={saving}
+              style={{ borderRadius: '999px', padding: '0.82rem 1.75rem', fontSize: '0.9rem' }}
+            >
+              <Check size={17} /> {saving ? 'Syncing with Database...' : 'Save Profile Changes'}
             </button>
           </div>
         </form>
@@ -2578,18 +2759,29 @@ const RequestsTab = ({
                   <span
                     className="booking-badge"
                     style={{
-                      background: r.status === 'resolved' ? 'rgba(40,167,69,0.2)' : 'rgba(212,175,55,0.2)',
-                      color: r.status === 'resolved' ? '#5dd37a' : 'var(--gold)',
+                      textTransform: 'capitalize',
+                      background:
+                        r.status === 'resolved' || r.status === 'approved'
+                          ? 'rgba(40,167,69,0.2)'
+                          : r.status === 'rejected'
+                            ? 'rgba(220,53,69,0.2)'
+                            : 'rgba(212,175,55,0.2)',
+                      color:
+                        r.status === 'resolved' || r.status === 'approved'
+                          ? '#5dd37a'
+                          : r.status === 'rejected'
+                            ? '#ff6b6b'
+                            : 'var(--gold)',
                     }}
                   >
                     {r.status || 'Pending'}
                   </span>
                 </div>
                 <p style={{ margin: '0 0 0.5rem', color: '#fff', fontSize: '0.9rem' }}>{r.message}</p>
-                {r.admin_note && (
-                  <div style={{ marginTop: '0.5rem', padding: '0.65rem 0.85rem', background: 'rgba(212,175,55,0.08)', borderLeft: '3px solid var(--gold)', borderRadius: '4px' }}>
+                {(r.admin_reply || r.admin_note) && (
+                  <div style={{ marginTop: '0.5rem', padding: '0.65rem 0.85rem', background: 'rgba(212,175,55,0.08)', borderLeft: '3px solid var(--gold)', borderRadius: '6px' }}>
                     <small style={{ color: 'var(--gold)', display: 'block', fontWeight: 600 }}>TFS Instructor Response:</small>
-                    <p style={{ margin: '0.2rem 0 0', color: '#fff', fontSize: '0.85rem' }}>{r.admin_note}</p>
+                    <p style={{ margin: '0.2rem 0 0', color: '#fff', fontSize: '0.85rem' }}>{r.admin_reply || r.admin_note}</p>
                   </div>
                 )}
                 <small style={{ color: 'var(--text-secondary)', display: 'block', marginTop: '0.5rem' }}>
@@ -2919,6 +3111,138 @@ export default StudentDashboard;
 // =========================================================================
 // 7. AI MUSIC TUTOR CHAT TAB
 // =========================================================================
+const renderInlineMarkdown = (text: string) => {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const parts = text.split(tokenRegex);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} style={{ color: '#ebd082', fontWeight: 600 }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          style={{
+            background: 'rgba(212,175,55,0.12)',
+            border: '1px solid rgba(212,175,55,0.28)',
+            borderRadius: '6px',
+            padding: '0.08rem 0.38rem',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            fontSize: '0.84em',
+            color: '#f5e6b3',
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} style={{ color: 'rgba(255,255,255,0.92)' }}>
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+};
+
+const renderFormattedChatText = (text: string) => {
+  const lines = text.split('\n');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem' }}>
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) {
+          return <div key={idx} style={{ height: '0.28rem' }} />;
+        }
+
+        const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <div
+              key={idx}
+              style={{
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
+                fontSize: headingMatch[1].length === 1 ? '1.02rem' : '0.95rem',
+                color: '#ebd082',
+                marginTop: idx > 0 ? '0.35rem' : 0,
+              }}
+            >
+              {renderInlineMarkdown(headingMatch[2])}
+            </div>
+          );
+        }
+
+        const bulletMatch = line.match(/^(?:•|-|\*)\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', paddingLeft: '0.15rem' }}>
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: '#d4af37',
+                  marginTop: '0.52rem',
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ flex: 1, lineHeight: 1.62 }}>{renderInlineMarkdown(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+
+        const numberedMatch = line.match(/^(\d+)[.)]\s+(.+)$/);
+        if (numberedMatch) {
+          return (
+            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', paddingLeft: '0.1rem' }}>
+              <span
+                style={{
+                  minWidth: '1.35rem',
+                  height: '1.35rem',
+                  borderRadius: '999px',
+                  background: 'rgba(212,175,55,0.14)',
+                  border: '1px solid rgba(212,175,55,0.35)',
+                  color: '#ebd082',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginTop: '0.18rem',
+                  flexShrink: 0,
+                }}
+              >
+                {numberedMatch[1]}
+              </span>
+              <span style={{ flex: 1, lineHeight: 1.62 }}>{renderInlineMarkdown(numberedMatch[2])}</span>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx} style={{ margin: 0, lineHeight: 1.64, color: 'rgba(255,255,255,0.92)' }}>
+            {renderInlineMarkdown(line)}
+          </p>
+        );
+      })}
+    </div>
+  );
+};
+
+const QUICK_TUTOR_PROMPTS = [
+  'Explain the pentatonic scale',
+  'Barre chord tips for clean tone',
+  'How do I transpose C to G?',
+  'Explain fingerstyle PIMA technique',
+];
+
 const AiChatTab = ({
   student,
   displayName,
@@ -2926,26 +3250,27 @@ const AiChatTab = ({
   student: any;
   displayName: string;
 }) => {
-  const [messages, setMessages] = useState<AiMessage[]>(() => [{
-    id: 'welcome',
-    sender: 'assistant',
-    text: `🎸 Greetings ${displayName}! I am your **TFS AI Music Tutor** — your intelligent guide for music theory, chord shapes, fretboard navigation, transposition, and academy queries.\n\nTry asking me:\n• "Explain the pentatonic scale"
-• "What are barre chord tips?"
-• "How do I transpose C to G?"
-• "What is fingerstyle PIMA technique?"`,
-    timestamp: new Date().toISOString(),
-  }]);
+  const buildWelcomeMessage = useCallback(
+    (): AiMessage => ({
+      id: 'welcome',
+      sender: 'assistant',
+      text: `Hello **${displayName}**. I am your **TFS AI Music Tutor**, tuned to your **${student?.curriculum || 'Guitar'}** track.\n\nAsk me about:\n• Chord voicings, barre technique, and fretboard mapping\n• Scales, intervals, and key transposition\n• Practice routines, rhythm timing, and academy plans`,
+      timestamp: new Date().toISOString(),
+    }),
+    [displayName, student?.curriculum]
+  );
+
+  const [messages, setMessages] = useState<AiMessage[]>(() => [buildWelcomeMessage()]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, loading]);
 
-  const handleSend = async (e: FormEvent) => {
-    e.preventDefault();
-    const text = input.trim();
+  const sendMessage = async (rawText: string) => {
+    const text = rawText.trim();
     if (!text || loading) return;
 
     const userMsg: AiMessage = {
@@ -2964,34 +3289,120 @@ const AiChatTab = ({
         plan: student?.class_schedule || 'Tuition Plan',
         studentName: displayName,
       });
-      const aiMsg: AiMessage = {
-        id: `a-${Date.now()}`,
-        sender: 'assistant',
-        text: reply,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          sender: 'assistant',
+          text: reply,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
     } catch {
-      setMessages((prev) => [...prev, {
-        id: `err-${Date.now()}`,
-        sender: 'assistant',
-        text: '⚠️ I encountered an error. Please try again.',
-        timestamp: new Date().toISOString(),
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          sender: 'assistant',
+          text: 'I could not reach the tutor service right now. Please try again in a moment.',
+          timestamp: new Date().toISOString(),
+        },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
+  const handleSend = async (e: FormEvent) => {
+    e.preventDefault();
+    await sendMessage(input);
+  };
+
   return (
-    <div style={{ maxWidth: '760px', margin: '0 auto', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 200px)', minHeight: '500px' }}>
-      <div style={{ marginBottom: '1.25rem' }}>
-        <p className="student-kicker">Powered by Gemini AI</p>
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', margin: 0 }}>
-          <Bot size={28} style={{ color: 'var(--gold)' }} />
-          TFS AI Music Tutor
-        </h2>
-        <p className="student-muted" style={{ marginTop: '0.35rem' }}>Your personal guide for music theory, guitar & ukulele techniques, and academy guidance.</p>
+    <div
+      style={{
+        maxWidth: '840px',
+        margin: '0 auto',
+        display: 'flex',
+        flexDirection: 'column',
+        height: 'calc(100vh - 210px)',
+        minHeight: '520px',
+        background: '#0b0e14',
+        border: '1px solid rgba(212,175,55,0.2)',
+        borderRadius: '20px',
+        padding: 'clamp(1rem, 2.5vw, 1.5rem)',
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.85rem',
+          flexWrap: 'wrap',
+          paddingBottom: '1rem',
+          marginBottom: '0.9rem',
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '12px',
+              background: 'rgba(212,175,55,0.12)',
+              border: '1px solid rgba(212,175,55,0.38)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#ebd082',
+              flexShrink: 0,
+            }}
+          >
+            <Bot size={21} />
+          </div>
+          <div>
+            <h2 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.25rem', color: '#fff' }}>
+              TFS AI Music Tutor
+            </h2>
+            <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>
+              Theory, chord shapes, transposition, and practice guidance for {student?.curriculum || 'Guitar'}.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="tfs-btn-ghost"
+          onClick={() => setMessages([buildWelcomeMessage()])}
+          style={{ padding: '0.45rem 0.95rem', fontSize: '0.78rem', borderRadius: '999px' }}
+        >
+          <RefreshCw size={13} /> New Chat
+        </button>
+      </div>
+
+      {/* Quick Prompt Pills */}
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+        {QUICK_TUTOR_PROMPTS.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            disabled={loading}
+            onClick={() => sendMessage(prompt)}
+            className="tfs-btn-ghost"
+            style={{
+              padding: '0.38rem 0.85rem',
+              fontSize: '0.76rem',
+              borderRadius: '999px',
+              background: '#050608',
+              borderColor: 'rgba(212,175,55,0.25)',
+              color: 'rgba(255,255,255,0.84)',
+            }}
+          >
+            {prompt}
+          </button>
+        ))}
       </div>
 
       {/* Chat Messages */}
@@ -3002,11 +3413,11 @@ const AiChatTab = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '1rem',
-          padding: '1.25rem',
-          background: 'rgba(255,255,255,0.02)',
-          border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: '12px',
-          marginBottom: '1rem',
+          padding: '1rem',
+          background: '#050608',
+          border: '1px solid rgba(255,255,255,0.07)',
+          borderRadius: '14px',
+          marginBottom: '0.95rem',
         }}
       >
         {messages.map((msg) => (
@@ -3015,48 +3426,101 @@ const AiChatTab = ({
             style={{
               display: 'flex',
               justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start',
-              gap: '0.75rem',
+              alignItems: 'flex-start',
+              gap: '0.7rem',
             }}
           >
             {msg.sender === 'assistant' && (
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(212,175,55,0.15)', border: '1px solid var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '4px' }}>
-                <Bot size={18} style={{ color: 'var(--gold)' }} />
+              <div
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  background: 'rgba(212,175,55,0.14)',
+                  border: '1px solid rgba(212,175,55,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  marginTop: '2px',
+                }}
+              >
+                <Bot size={16} style={{ color: '#ebd082' }} />
               </div>
             )}
             <div
               style={{
-                maxWidth: '80%',
-                padding: '0.85rem 1.1rem',
-                borderRadius: msg.sender === 'user' ? '16px 16px 4px 16px' : '4px 16px 16px 16px',
-                background: msg.sender === 'user'
-                  ? 'rgba(212,175,55,0.15)'
-                  : 'rgba(255,255,255,0.04)',
+                maxWidth: '82%',
+                padding: '0.9rem 1.1rem',
+                borderRadius: msg.sender === 'user' ? '18px 18px 4px 18px' : '4px 18px 18px 18px',
+                background: msg.sender === 'user' ? 'rgba(212,175,55,0.14)' : '#0b0e14',
                 border: msg.sender === 'user'
-                  ? '1px solid rgba(212,175,55,0.35)'
-                  : '1px solid rgba(255,255,255,0.08)',
+                  ? '1px solid rgba(212,175,55,0.38)'
+                  : '1px solid rgba(255,255,255,0.09)',
                 fontSize: '0.9rem',
-                lineHeight: '1.6',
                 color: '#fff',
-                whiteSpace: 'pre-wrap',
               }}
             >
-              {msg.text}
+              {renderFormattedChatText(msg.text)}
             </div>
             {msg.sender === 'user' && (
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '4px' }}>
-                <UserRound size={18} style={{ color: 'var(--text-secondary)' }} />
+              <div
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  marginTop: '2px',
+                }}
+              >
+                <UserRound size={16} style={{ color: 'rgba(255,255,255,0.75)' }} />
               </div>
             )}
           </div>
         ))}
         {loading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(212,175,55,0.15)', border: '1px solid var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Bot size={18} style={{ color: 'var(--gold)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <div
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                background: 'rgba(212,175,55,0.14)',
+                border: '1px solid rgba(212,175,55,0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Bot size={16} style={{ color: '#ebd082' }} />
             </div>
-            <div style={{ display: 'flex', gap: '4px', alignItems: 'center', padding: '0.75rem 1rem', background: 'rgba(255,255,255,0.04)', borderRadius: '4px 16px 16px 16px', border: '1px solid rgba(255,255,255,0.08)' }}>
-              {[0,1,2].map((i) => (
-                <span key={i} style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--gold)', animation: `bounce 1.2s ${i * 0.2}s ease-in-out infinite` }} />
+            <div
+              style={{
+                display: 'flex',
+                gap: '5px',
+                alignItems: 'center',
+                padding: '0.75rem 1rem',
+                background: '#0b0e14',
+                borderRadius: '4px 16px 16px 16px',
+                border: '1px solid rgba(255,255,255,0.09)',
+              }}
+            >
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  style={{
+                    width: '7px',
+                    height: '7px',
+                    borderRadius: '50%',
+                    background: '#d4af37',
+                    animation: `bounce 1.2s ${i * 0.2}s ease-in-out infinite`,
+                  }}
+                />
               ))}
             </div>
           </div>
@@ -3065,19 +3529,19 @@ const AiChatTab = ({
       </div>
 
       {/* Input */}
-      <form onSubmit={handleSend} style={{ display: 'flex', gap: '0.75rem' }}>
+      <form onSubmit={handleSend} style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about chords, scales, theory, fees, schedule..."
+          placeholder="Ask about chords, scales, theory, fees, or schedule..."
           disabled={loading}
           style={{
             flex: 1,
-            padding: '0.9rem 1.1rem',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(212,175,55,0.3)',
-            borderRadius: '10px',
+            padding: '0.88rem 1.2rem',
+            background: '#050608',
+            border: '1px solid rgba(212,175,55,0.28)',
+            borderRadius: '999px',
             color: '#fff',
             fontSize: '0.9rem',
             outline: 'none',
@@ -3086,10 +3550,10 @@ const AiChatTab = ({
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="admin-save"
-          style={{ margin: 0, padding: '0.9rem 1.25rem', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+          className="tfs-btn-gold"
+          style={{ margin: 0, padding: '0.85rem 1.35rem', borderRadius: '999px' }}
         >
-          <Send size={16} /> Send
+          <Send size={15} /> Send
         </button>
       </form>
 

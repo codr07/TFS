@@ -130,30 +130,14 @@ try {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'fee_plans' },
-        () => {
-          notifyLocalListeners({ entity: 'catalogs', action: 'update', timestamp: Date.now() });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'curriculum_items' },
-        () => {
-          notifyLocalListeners({ entity: 'catalogs', action: 'update', timestamp: Date.now() });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'schedule_items' },
-        () => {
-          notifyLocalListeners({ entity: 'catalogs', action: 'update', timestamp: Date.now() });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'add_ons' },
-        () => {
-          notifyLocalListeners({ entity: 'catalogs', action: 'update', timestamp: Date.now() });
+        { event: '*', schema: 'public', table: 'bookings' },
+        (payload: any) => {
+          notifyLocalListeners({
+            entity: 'all',
+            action: (payload.eventType?.toLowerCase() as any) || 'update',
+            id: payload.new?.id || payload.old?.id,
+            timestamp: Date.now(),
+          });
         }
       )
       .subscribe((status: string) => {

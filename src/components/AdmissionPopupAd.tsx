@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { loadCurriculumItems, loadAddOns, type CurriculumItem, type AddOn } from '../lib/tfsData';
+import { CheckCircle2, X } from 'lucide-react';
+import { SITE_ADD_ONS, SITE_CURRICULUM_ITEMS } from '../data/siteContent';
+import type { AddOn, CurriculumItem } from '../lib/tfsData';
 
 export type AdItem = {
   id: string;
@@ -17,197 +18,128 @@ export type AdItem = {
   addonParam?: string;
 };
 
-// Fallback curated advertisements in case offline/database loading
-const DEFAULT_ADS: AdItem[] = [
-  {
-    id: 'ad-guitar-chords',
-    type: 'curriculum',
-    title: 'Guitar — Beginner Chords & Foundations',
-    tagline: 'Master fretboard posture, seamless open chord transitions, and rhythm strumming.',
-    badge: 'Popular Course',
-    instrument: 'Guitar',
-    highlights: ['One-to-one mentorship', 'Open & barre chords', 'Stage-ready rhythm timing'],
-    pricingHint: 'Starts at ₹900/month (Online) or ₹1,300/month (Home Tuition)',
-    curriculumParam: 'Guitar',
-  },
-  {
-    id: 'ad-guitar-fingerstyle',
-    type: 'curriculum',
-    title: 'Guitar — Advanced Fingerstyle & Acoustic Picking',
-    tagline: 'Play polyphonic melodies, Travis picking, percussion taps, and expressive solos.',
-    badge: 'Signature Masterclass',
-    instrument: 'Guitar',
-    highlights: ['Thumb independence', 'Arpeggio fluidity', 'Dynamic musical expression'],
-    pricingHint: 'From ₹900/month • Personalised Repertoire',
-    curriculumParam: 'Guitar',
-  },
-  {
-    id: 'ad-ukulele-standard',
-    type: 'curriculum',
-    title: 'Ukulele (Standard) — Melodic & Acoustic',
-    tagline: 'Charming 4-string fingerpicking, vibrant chords, and vocal accompaniment.',
-    badge: 'Fast-Track Track',
-    instrument: 'Ukulele (Standard)',
-    highlights: ['Quick-start chord mastery', 'Island & contemporary strums', 'Solo fingerstyle tabs'],
-    pricingHint: 'Starts at ₹900/month • All ages welcome',
-    curriculumParam: 'Ukulele (Standard)',
-  },
-  {
-    id: 'ad-ukulele-dotara',
-    type: 'curriculum',
-    title: 'Ukulele (Dotara) — Folk & Folk-Fusion',
-    tagline: 'Authentic Indian folk strums, open drone resonance, and rhythmic dotara finger-plucking.',
-    badge: 'Exclusive Academy Specialty',
-    instrument: 'Ukulele (Dotara)',
-    highlights: ['Traditional folk strums', 'Expressive micro-tonal bends', 'Home Visit 1-on-1 session'],
-    pricingHint: 'Special Home Visit plan: ₹1,500/month',
-    curriculumParam: 'Ukulele (Dotara)',
-  },
-  {
-    id: 'ad-addon-songwriting',
-    type: 'addon',
-    title: 'Add-on: Songwriting & Music Theory',
-    tagline: 'Turn your melodies into full compositions with chord progression logic and lyric cadence.',
-    badge: 'High-Impact Add-on',
-    highlights: ['Circle of Fifths applied', 'Emotional chord substitutions', 'Song structuring walkthrough'],
-    pricingHint: '+₹500/month added to your tuition',
-    curriculumParam: 'Guitar',
-    addonParam: 'Song Writing — ₹500/month',
-  },
-  {
-    id: 'ad-addon-composing',
-    type: 'addon',
-    title: 'Add-on: Music Composing & Harmony',
-    tagline: 'Arrangement, voice leading, and melodic composition for stage and solo performance.',
-    badge: 'Composer Workshop',
-    highlights: ['Modal harmonies & chord extensions', 'Voice leading secrets', 'Portfolio composition critique'],
-    pricingHint: '+₹1,500/month premium mentorship',
-    curriculumParam: 'Guitar',
-    addonParam: 'Music Composing — ₹1,500/month',
-  },
-];
+type WidgetSlot = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+
+const WIDGET_SLOTS: WidgetSlot[] = ['bottom-right', 'top-left', 'bottom-left', 'top-right'];
 
 export const AdmissionPopupAd: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [adList, setAdList] = useState<AdItem[]>(DEFAULT_ADS);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const adList = useMemo<AdItem[]>(() => {
+    const items: AdItem[] = [];
 
-  // Load live catalog of curriculums and add-ons from database
-  useEffect(() => {
-    let mounted = true;
-    async function loadCatalog() {
-      try {
-        const [currs, addons] = await Promise.all([
-          loadCurriculumItems(),
-          loadAddOns(),
-        ]);
+    SITE_CURRICULUM_ITEMS.filter((c: CurriculumItem) => c.active !== false).forEach((c: CurriculumItem) => {
+      const instLabel =
+        c.instrument === 'ukulele_dotara'
+          ? 'Ukulele (Dotara)'
+          : c.instrument === 'ukulele_standard'
+            ? 'Ukulele (Standard)'
+            : 'Guitar';
 
-        if (!mounted) return;
+      const cleanTitle = c.title.replace(/\s*\(1\.\s*\+\s*2\.\)/i, ' — Chords & Fingerstyle');
 
-        const dynamicAds: AdItem[] = [];
+      items.push({
+        id: `ad-curr-${c.id}`,
+        type: 'curriculum',
+        title: `${instLabel} — ${cleanTitle}`,
+        tagline: c.description || 'Structured 1-on-1 coaching tailored to your learning goals.',
+        badge: c.category ? `${c.category.toUpperCase()} TRACK` : 'ADMISSION OPEN',
+        instrument: instLabel,
+        highlights: ['Structured 1-on-1 pacing', 'Hands-on practice routines'],
+        pricingHint:
+          instLabel === 'Ukulele (Dotara)'
+            ? 'Home Tuition: ₹1,500/month'
+            : 'Online ₹900/mo · Home Tuition ₹1,300/mo',
+        curriculumParam: instLabel,
+      });
+    });
 
-        // Build advertisements for curriculums
-        if (currs && currs.length > 0) {
-          currs
-            .filter((c: CurriculumItem) => c.active !== false)
-            .forEach((c: CurriculumItem) => {
-              const instLabel =
-                c.instrument === 'ukulele_dotara'
-                  ? 'Ukulele (Dotara)'
-                  : c.instrument === 'ukulele_standard'
-                  ? 'Ukulele (Standard)'
-                  : 'Guitar';
+    SITE_ADD_ONS.filter((a: AddOn) => a.active !== false).forEach((a: AddOn) => {
+      items.push({
+        id: `ad-addon-${a.id}`,
+        type: 'addon',
+        title: `Add-on: ${a.name}`,
+        tagline: a.description || 'Optional creative coaching paired with your monthly tuition.',
+        badge: 'ELECTIVE ADD-ON',
+        highlights: ['1-on-1 focused coaching', 'Original musical output'],
+        pricingHint: `+₹${Number(a.amount).toLocaleString('en-IN')}/${a.billing_period || 'month'}`,
+        curriculumParam: 'Guitar',
+        addonParam: `${a.name} — ₹${Number(a.amount).toLocaleString('en-IN')}/month`,
+      });
+    });
 
-              const highlightItems = [
-                'Structured 1-on-1 pacing',
-                'Hands-on practice routines',
-                'Technique & repertoire mastery',
-              ];
-
-              dynamicAds.push({
-                id: `ad-curr-${c.id}`,
-                type: 'curriculum',
-                title: `${instLabel} — ${c.title}`,
-                tagline: c.description || 'Comprehensive 1-on-1 music coaching tailored to your learning goals.',
-                badge: c.category ? `${c.category.toUpperCase()} TRACK` : 'ADMISSION OPEN',
-                instrument: instLabel,
-                highlights: highlightItems,
-                pricingHint:
-                  instLabel === 'Ukulele (Dotara)'
-                    ? 'Home Visit: ₹1,500/month'
-                    : 'Plans start at ₹900/month (Online) & ₹1,300/month (Home Tuition)',
-                curriculumParam: instLabel,
-              });
-            });
-        }
-
-        // Build advertisements for add-ons
-        if (addons && addons.length > 0) {
-          addons
-            .filter((a: AddOn) => a.active !== false)
-            .forEach((a: AddOn) => {
-              dynamicAds.push({
-                id: `ad-addon-${a.id}`,
-                type: 'addon',
-                title: `Special Add-on: ${a.name}`,
-                tagline: a.description || 'Level up your musical toolkit with structured elective modules.',
-                badge: 'OPTIONAL ADD-ON',
-                highlights: ['Seamlessly added to monthly tuition', '1-on-1 focused coaching', 'Original musical output'],
-                pricingHint: `+₹${Number(a.amount).toLocaleString('en-IN')}/${a.billing_period || 'month'}`,
-                curriculumParam: 'Guitar',
-                addonParam: `${a.name} — ₹${Number(a.amount).toLocaleString('en-IN')}/month`,
-              });
-            });
-        }
-
-        if (dynamicAds.length > 0) {
-          setAdList(dynamicAds);
-        }
-      } catch (err) {
-        console.warn('Ad popup catalog load notice:', err);
-      }
-    }
-
-    loadCatalog();
-    return () => {
-      mounted = false;
-    };
+    return items;
   }, []);
 
-  // Interval timer: trigger advertisement popup every 60 seconds (1 minute)
+  const [isVisible, setIsVisible] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+
   useEffect(() => {
-    // Check if on admission form or payment page; don't disrupt if user is already filling admission
-    const path = location.pathname.toLowerCase();
-    if (path.includes('/admissionform') || path.includes('/feepayment')) {
-      setIsOpen(false);
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const currentPath = location.pathname.toLowerCase();
+  const isBlockedRoute =
+    currentPath.includes('/admissionform') ||
+    currentPath.includes('/feepayment') ||
+    currentPath.includes('/tfscontrol') ||
+    currentPath.includes('/tfs-students');
+
+  // Show one widget at a time, rotating content & screen position every 60 seconds
+  useEffect(() => {
+    if (isBlockedRoute || adList.length === 0) {
+      setIsVisible(false);
       return;
     }
 
-    // Set recurring 1 minute interval (60,000 ms)
-    const interval = setInterval(() => {
-      // Rotate to next advertisement (new advertisement every time)
-      setCurrentIndex((prev) => (prev + 1) % (adList.length || 1));
-      setIsOpen(true);
+    const initialTimer = window.setTimeout(() => {
+      setIsVisible(true);
+    }, 6500);
+
+    const interval = window.setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % adList.length);
+      setIsVisible(true);
     }, 60000);
 
-    return () => clearInterval(interval);
-  }, [location.pathname, adList.length]);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+    };
+  }, [isBlockedRoute, adList.length]);
 
-  // Current active advertisement
-  const currentAd = useMemo(() => {
-    if (!adList || adList.length === 0) return DEFAULT_ADS[0];
-    return adList[currentIndex % adList.length];
-  }, [adList, currentIndex]);
+  if (isBlockedRoute || adList.length === 0) {
+    return null;
+  }
 
-  const handleClose = () => {
-    setIsOpen(false);
-  };
+  const currentAd = adList[currentIndex % adList.length];
+  const slot: WidgetSlot = isMobile
+    ? currentIndex % 2 === 0
+      ? 'bottom-right'
+      : 'top-right'
+    : WIDGET_SLOTS[currentIndex % WIDGET_SLOTS.length];
 
-  const handleApplyNow = () => {
-    setIsOpen(false);
+  const slotPositionStyle: React.CSSProperties = (() => {
+    switch (slot) {
+      case 'bottom-left':
+        return { bottom: 'clamp(0.85rem, 2.5vw, 1.4rem)', left: 'clamp(0.85rem, 2.5vw, 1.4rem)' };
+      case 'top-right':
+        return { top: '5.25rem', right: 'clamp(0.85rem, 2.5vw, 1.4rem)' };
+      case 'top-left':
+        return { top: '5.25rem', left: 'clamp(0.85rem, 2.5vw, 1.4rem)' };
+      case 'bottom-right':
+      default:
+        return { bottom: 'clamp(0.85rem, 2.5vw, 1.4rem)', right: 'clamp(0.85rem, 2.5vw, 1.4rem)' };
+    }
+  })();
+
+  const handleApply = () => {
+    setIsVisible(false);
     navigate('/admissionform', {
       state: {
         preselectedCurriculum: currentAd.curriculumParam || 'Guitar',
@@ -216,261 +148,124 @@ export const AdmissionPopupAd: React.FC = () => {
     });
   };
 
-  // Don't show if on admission form or payment page
-  const currentPath = location.pathname.toLowerCase();
-  if (currentPath.includes('/admissionform') || currentPath.includes('/feepayment')) {
-    return null;
-  }
-
   return (
     <AnimatePresence>
-      {isOpen && (
-        <div
-          className="tfs-modal-overlay"
+      {isVisible && currentAd && (
+        <motion.aside
+          key={`${currentAd.id}-${slot}`}
+          initial={{ opacity: 0, y: slot.startsWith('top') ? -20 : 20, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: slot.startsWith('top') ? -16 : 16, scale: 0.94 }}
+          transition={{ type: 'spring', damping: 24, stiffness: 320 }}
+          aria-label="Course highlight widget"
           style={{
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            background: 'rgba(0, 0, 0, 0.78)',
-            backdropFilter: 'blur(8px)',
+            position: 'fixed',
+            ...slotPositionStyle,
+            width: 'min(336px, calc(100vw - 1.7rem))',
+            zIndex: 880,
+            borderRadius: '20px',
+            background: 'linear-gradient(145deg, rgba(16, 19, 27, 0.92) 0%, rgba(8, 10, 14, 0.95) 100%)',
+            backdropFilter: 'blur(22px) saturate(165%)',
+            WebkitBackdropFilter: 'blur(22px) saturate(165%)',
+            border: '1px solid rgba(212, 175, 55, 0.36)',
+            boxShadow: '0 18px 48px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+            overflow: 'hidden',
+            pointerEvents: 'auto',
           }}
-          onClick={handleClose}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 30 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.88, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            onClick={(e) => e.stopPropagation()}
+          <div
             style={{
-              position: 'relative',
+              height: '3px',
+              background: 'linear-gradient(90deg, #d4af37, #f5d87e, #28cd41, #d4af37)',
               width: '100%',
-              maxWidth: '520px',
-              maxHeight: 'min(90vh, 90dvh, 720px)',
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setIsVisible(false)}
+            aria-label="Close course widget"
+            style={{
+              position: 'absolute',
+              top: '12px',
+              right: '12px',
+              width: '28px',
+              height: '28px',
+              borderRadius: '50%',
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              color: '#fff',
               display: 'flex',
-              flexDirection: 'column',
-              background: 'linear-gradient(145deg, #12161f 0%, #0a0d14 100%)',
-              border: '1px solid rgba(212, 175, 55, 0.45)',
-              borderRadius: '20px',
-              boxShadow: '0 25px 80px rgba(0,0,0,0.85), 0 0 35px rgba(212, 175, 55, 0.2)',
-              overflow: 'hidden',
-              padding: '0',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
             }}
           >
-            {/* Top Glowing Accent Line */}
-            <div
-              style={{
-                height: '4px',
-                background: 'linear-gradient(90deg, #d4af37, #f7d070, #5dd37a, #d4af37)',
-                width: '100%',
-                flexShrink: 0,
-              }}
-            />
+            <X size={14} />
+          </button>
 
-            {/* Exit Cross Button in Top-Right */}
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close Advertisement"
+          <div style={{ padding: '1rem 1.15rem 1.1rem' }}>
+            <span
               style={{
-                position: 'absolute',
-                top: '14px',
-                right: '14px',
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                zIndex: 10,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255, 107, 107, 0.25)';
-                e.currentTarget.style.color = '#ff6b6b';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
-                e.currentTarget.style.color = '#fff';
+                display: 'inline-block',
+                padding: '0.22rem 0.68rem',
+                borderRadius: '999px',
+                background: currentAd.type === 'addon' ? 'rgba(40, 205, 65, 0.14)' : 'rgba(212, 175, 55, 0.14)',
+                border: currentAd.type === 'addon' ? '1px solid rgba(40, 205, 65, 0.35)' : '1px solid rgba(212, 175, 55, 0.35)',
+                color: currentAd.type === 'addon' ? '#5dd37a' : '#ebd082',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                letterSpacing: '0.05em',
+                marginBottom: '0.55rem',
               }}
             >
-              <X size={18} />
-            </button>
+              {currentAd.badge}
+            </span>
 
-            {/* Scrollable Modal Content */}
-            <div
-              style={{
-                flex: '1 1 auto',
-                overflowY: 'auto',
-                overflowX: 'hidden',
-                WebkitOverflowScrolling: 'touch',
-              }}
-            >
-              {/* Header Content */}
-              <div style={{ padding: 'clamp(1.2rem, 3vw, 1.75rem) clamp(1.2rem, 3vw, 1.75rem) 1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', paddingRight: '2rem' }}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: '20px',
-                      background: currentAd.type === 'addon' ? 'rgba(93, 211, 122, 0.15)' : 'rgba(212, 175, 55, 0.15)',
-                      border: currentAd.type === 'addon' ? '1px solid rgba(93, 211, 122, 0.4)' : '1px solid rgba(212, 175, 55, 0.4)',
-                      color: currentAd.type === 'addon' ? '#5dd37a' : 'var(--gold)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    <Sparkles size={12} /> {currentAd.badge}
-                  </span>
+            <h4 style={{ margin: '0 0 0.35rem', paddingRight: '1.6rem', color: '#fff', fontSize: '1.02rem', fontWeight: 700, lineHeight: 1.25 }}>
+              {currentAd.title}
+            </h4>
+            <p style={{ margin: '0 0 0.65rem', color: 'rgba(244, 239, 230, 0.72)', fontSize: '0.8rem', lineHeight: 1.45 }}>
+              {currentAd.tagline}
+            </p>
 
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    Admission Cycle 2026
-                  </span>
+            <div style={{ display: 'grid', gap: '0.3rem', marginBottom: '0.75rem' }}>
+              {currentAd.highlights.map((h) => (
+                <div key={h} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', color: '#e3e8ef' }}>
+                  <CheckCircle2 size={13} color="#5dd37a" style={{ flexShrink: 0 }} />
+                  <span>{h}</span>
                 </div>
-
-                <h3
-                  style={{
-                    margin: '0 0 0.65rem',
-                    color: '#fff',
-                    fontSize: 'clamp(1.15rem, 3vw, 1.45rem)',
-                    fontWeight: 800,
-                    lineHeight: '1.25',
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  {currentAd.title}
-                </h3>
-
-                <p
-                  style={{
-                    margin: 0,
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.86rem',
-                    lineHeight: '1.45',
-                  }}
-                >
-                  {currentAd.tagline}
-                </p>
-              </div>
-
-              {/* Highlights Grid */}
-              <div
-                style={{
-                  padding: '1rem clamp(1.2rem, 3vw, 1.75rem)',
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-                }}
-              >
-                <div style={{ display: 'grid', gap: '0.5rem' }}>
-                  {currentAd.highlights.map((h, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <CheckCircle2 size={15} style={{ color: '#5dd37a', flexShrink: 0 }} />
-                      <span style={{ color: '#e0e6ed', fontSize: '0.84rem' }}>{h}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: '0.85rem',
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '8px',
-                    background: 'rgba(212, 175, 55, 0.08)',
-                    border: '1px solid rgba(212, 175, 55, 0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    Tuition Breakdown:
-                  </span>
-                  <b style={{ fontSize: '0.82rem', color: 'var(--gold)', fontWeight: 700 }}>
-                    {currentAd.pricingHint}
-                  </b>
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Footer with Dedicated Button to /admissionform */}
-            <div
-              style={{
-                flexShrink: 0,
-                padding: '1rem clamp(1.2rem, 3vw, 1.75rem) 1.25rem',
-                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-                background: 'inherit',
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem', paddingTop: '0.7rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+              <strong style={{ color: '#ebd082', fontSize: '0.76rem', lineHeight: 1.35, flex: '1 1 150px' }}>
+                {currentAd.pricingHint}
+              </strong>
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={handleApply}
+                className="tfs-btn-gold"
                 style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.82rem',
+                  flexShrink: 0,
+                  padding: '0.54rem 1.18rem',
+                  borderRadius: '999px',
+                  border: 0,
+                  background: 'linear-gradient(135deg, #f0d788 0%, #d4af37 100%)',
+                  color: '#08090c',
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  lineHeight: 1.2,
                   cursor: 'pointer',
-                  padding: '0.5rem 0',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 6px 16px rgba(212, 175, 55, 0.3)',
                 }}
               >
-                Dismiss Ad
-              </button>
-
-              <button
-                type="button"
-                onClick={handleApplyNow}
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: '200px',
-                  padding: '0.85rem 1.4rem',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #d4af37 0%, #b89320 100%)',
-                  color: '#000',
-                  border: 'none',
-                  fontWeight: 800,
-                  fontSize: '0.92rem',
-                  letterSpacing: '0.01em',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  boxShadow: '0 8px 24px rgba(212, 175, 55, 0.35)',
-                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 10px 28px rgba(212, 175, 55, 0.45)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 8px 24px rgba(212, 175, 55, 0.35)';
-                }}
-              >
-                Apply for Admission <ArrowRight size={16} />
+                Apply now
               </button>
             </div>
-          </motion.div>
-        </div>
+          </div>
+        </motion.aside>
       )}
     </AnimatePresence>
   );

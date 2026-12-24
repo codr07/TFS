@@ -1,5 +1,12 @@
-import { supabase, supabaseAdmin } from './supabase';
+import { hasAdminSecretKey, supabase, supabaseAdmin } from './supabase';
 import { broadcastSync } from './syncBus';
+import {
+  SITE_ADD_ONS,
+  SITE_CURRICULUM_ITEMS,
+  SITE_DISCOUNTS,
+  SITE_FEE_PLANS,
+  SITE_SCHEDULE_ITEMS,
+} from '../data/siteContent';
 
 export function isUuid(val?: string | null): boolean {
   if (!val || typeof val !== 'string') return false;
@@ -211,267 +218,83 @@ export function setGoogleSheetUrl(url: string): void {
   localStorage.setItem('tfs_spreadsheet_url', url.trim());
 }
 
-// ----------------- CATALOG DATA ACCESSORS -----------------
+// ----------------- STATIC WEBSITE CONTENT ACCESSORS (OUT OF DATABASE) -----------------
 
 export async function loadFeePlans(): Promise<FeePlan[]> {
-  try {
-    const { data, error } = await supabaseAdmin.from('fee_plans').select('*').order('sort_order');
-    if (!error && data && data.length > 0) {
-      setStored('tfs_fee_plans', data);
-      return data as FeePlan[];
-    }
-  } catch (e) {
-    console.warn('Supabase fee_plans fetch fallback:', e);
-  }
-  return getStored<FeePlan[]>('tfs_fee_plans', []);
+  return [...SITE_FEE_PLANS];
 }
 
 export async function saveFeePlan(plan: Partial<FeePlan> & { name: string; amount: number }): Promise<FeePlan> {
-  const current = getStored<FeePlan[]>('tfs_fee_plans', []);
-  const id = plan.id || `plan-${Date.now()}`;
-  const fullPlan: FeePlan = {
-    id,
+  return {
+    id: plan.id || `plan-${Date.now()}`,
     name: plan.name,
     amount: Number(plan.amount),
     description: plan.description || '',
-    billing_period: plan.billing_period || 'monthly',
+    billing_period: plan.billing_period || 'month',
     category: plan.category || 'guitar',
     instrument: plan.instrument || 'guitar',
-    sort_order: plan.sort_order ?? current.length,
+    sort_order: plan.sort_order ?? 0,
     active: plan.active !== false,
   };
-
-  const existingIndex = current.findIndex((p) => p.id === id);
-  const updated = existingIndex > -1
-    ? current.map((p, i) => (i === existingIndex ? fullPlan : p))
-    : [...current, fullPlan];
-
-  setStored('tfs_fee_plans', updated);
-
-  try {
-    if (plan.id && !plan.id.startsWith('plan-')) {
-      await supabaseAdmin.from('fee_plans').upsert(fullPlan);
-    } else {
-      const { id: _, ...insertPayload } = fullPlan;
-      await supabaseAdmin.from('fee_plans').insert(insertPayload);
-    }
-  } catch (e) {
-    console.warn('Supabase fee_plans save error:', e);
-  }
-
-  broadcastSync('catalogs', 'update', fullPlan.id);
-  return fullPlan;
 }
 
-export async function deleteFeePlan(id: string, planName?: string): Promise<void> {
-  const current = getStored<FeePlan[]>('tfs_fee_plans', []);
-  const matched = current.find((p) => p.id === id);
-  const name = planName || matched?.name;
-  setStored('tfs_fee_plans', current.filter((p) => p.id !== id && (!name || p.name !== name)));
-  try {
-    if (isUuid(id)) {
-      const { error } = await supabaseAdmin.from('fee_plans').delete().eq('id', id);
-      if (error && name) {
-        await supabaseAdmin.from('fee_plans').delete().eq('name', name);
-      }
-    } else if (name) {
-      await supabaseAdmin.from('fee_plans').delete().eq('name', name);
-    }
-  } catch (e) {
-    console.warn('deleteFeePlan error:', e);
-  }
-  broadcastSync('catalogs', 'delete', id);
-}
+export async function deleteFeePlan(_id: string, _planName?: string): Promise<void> {}
 
 export async function loadCurriculumItems(): Promise<CurriculumItem[]> {
-  try {
-    const { data, error } = await supabaseAdmin.from('curriculum_items').select('*').order('sort_order');
-    if (!error && data && data.length > 0) {
-      setStored('tfs_curriculum_items', data);
-      return data as CurriculumItem[];
-    }
-  } catch (e) {
-    console.warn('Supabase curriculum fetch fallback:', e);
-  }
-  return getStored<CurriculumItem[]>('tfs_curriculum_items', []);
+  return [...SITE_CURRICULUM_ITEMS];
 }
 
 export async function saveCurriculumItem(item: Partial<CurriculumItem> & { title: string; description: string }): Promise<CurriculumItem> {
-  const current = getStored<CurriculumItem[]>('tfs_curriculum_items', []);
-  const id = item.id || `curr-${Date.now()}`;
-  const fullItem: CurriculumItem = {
-    id,
+  return {
+    id: item.id || `curr-${Date.now()}`,
     title: item.title,
     description: item.description,
     category: item.category || 'core',
     instrument: (item.instrument as any) || 'guitar',
     icon_name: item.icon_name || 'book',
-    sort_order: item.sort_order ?? current.length,
+    sort_order: item.sort_order ?? 0,
     active: item.active !== false,
   };
-
-  const existingIndex = current.findIndex((c) => c.id === id);
-  const updated = existingIndex > -1
-    ? current.map((c, i) => (i === existingIndex ? fullItem : c))
-    : [...current, fullItem];
-
-  setStored('tfs_curriculum_items', updated);
-
-  try {
-    if (item.id && !item.id.startsWith('curr-')) {
-      await supabaseAdmin.from('curriculum_items').upsert(fullItem);
-    } else {
-      const { id: _, ...insertPayload } = fullItem;
-      await supabaseAdmin.from('curriculum_items').insert(insertPayload);
-    }
-  } catch {}
-
-  broadcastSync('catalogs', 'update', fullItem.id);
-  return fullItem;
 }
 
-export async function deleteCurriculumItem(id: string, itemTitle?: string): Promise<void> {
-  const current = getStored<CurriculumItem[]>('tfs_curriculum_items', []);
-  const matched = current.find((c) => c.id === id);
-  const title = itemTitle || matched?.title;
-  setStored('tfs_curriculum_items', current.filter((c) => c.id !== id && (!title || c.title !== title)));
-  try {
-    if (isUuid(id)) {
-      const { error } = await supabaseAdmin.from('curriculum_items').delete().eq('id', id);
-      if (error && title) {
-        await supabaseAdmin.from('curriculum_items').delete().eq('title', title);
-      }
-    } else if (title) {
-      await supabaseAdmin.from('curriculum_items').delete().eq('title', title);
-    }
-  } catch (e) {
-    console.warn('deleteCurriculumItem error:', e);
-  }
-  broadcastSync('catalogs', 'delete', id);
-}
+export async function deleteCurriculumItem(_id: string, _itemTitle?: string): Promise<void> {}
 
 export async function loadAddOns(): Promise<AddOn[]> {
-  try {
-    const { data, error } = await supabaseAdmin.from('add_ons').select('*').order('sort_order');
-    if (!error && data && data.length > 0) {
-      setStored('tfs_add_ons', data);
-      return data as AddOn[];
-    }
-  } catch {}
-  return getStored<AddOn[]>('tfs_add_ons', []);
+  return [...SITE_ADD_ONS];
 }
 
 export async function saveAddOn(addon: Partial<AddOn> & { name: string; amount: number }): Promise<AddOn> {
-  const current = getStored<AddOn[]>('tfs_add_ons', []);
-  const id = addon.id || `addon-${Date.now()}`;
-  const fullAddon: AddOn = {
-    id,
+  return {
+    id: addon.id || `addon-${Date.now()}`,
     name: addon.name,
     description: addon.description || '',
     amount: Number(addon.amount),
-    billing_period: addon.billing_period || 'monthly',
-    sort_order: addon.sort_order ?? current.length,
+    billing_period: addon.billing_period || 'month',
+    sort_order: addon.sort_order ?? 0,
     active: addon.active !== false,
   };
-
-  const existingIndex = current.findIndex((a) => a.id === id);
-  const updated = existingIndex > -1
-    ? current.map((a, i) => (i === existingIndex ? fullAddon : a))
-    : [...current, fullAddon];
-
-  setStored('tfs_add_ons', updated);
-  try {
-    if (addon.id && !addon.id.startsWith('addon-')) {
-      await supabaseAdmin.from('add_ons').upsert(fullAddon);
-    } else {
-      const { id: _, ...insertPayload } = fullAddon;
-      await supabaseAdmin.from('add_ons').insert(insertPayload);
-    }
-  } catch {}
-  broadcastSync('catalogs', 'update', fullAddon.id);
-  return fullAddon;
 }
 
-export async function deleteAddOn(id: string, addonName?: string): Promise<void> {
-  const current = getStored<AddOn[]>('tfs_add_ons', []);
-  const matched = current.find((a) => a.id === id);
-  const name = addonName || matched?.name;
-  setStored('tfs_add_ons', current.filter((a) => a.id !== id && (!name || a.name !== name)));
-  try {
-    if (isUuid(id)) {
-      const { error } = await supabaseAdmin.from('add_ons').delete().eq('id', id);
-      if (error && name) {
-        await supabaseAdmin.from('add_ons').delete().eq('name', name);
-      }
-    } else if (name) {
-      await supabaseAdmin.from('add_ons').delete().eq('name', name);
-    }
-  } catch (e) {
-    console.warn('deleteAddOn error:', e);
-  }
-  broadcastSync('catalogs', 'delete', id);
-}
+export async function deleteAddOn(_id: string, _addonName?: string): Promise<void> {}
 
 export async function loadScheduleItems(): Promise<ScheduleItem[]> {
-  try {
-    const { data, error } = await supabaseAdmin.from('schedule_items').select('*').order('sort_order');
-    if (!error && data && data.length > 0) {
-      setStored('tfs_schedule_items', data);
-      return data as ScheduleItem[];
-    }
-  } catch {}
-  return getStored<ScheduleItem[]>('tfs_schedule_items', []);
+  return [...SITE_SCHEDULE_ITEMS];
 }
 
 export async function saveScheduleItem(item: Partial<ScheduleItem> & { title: string; day_label: string; time_label: string }): Promise<ScheduleItem> {
-  const current = getStored<ScheduleItem[]>('tfs_schedule_items', []);
-  const id = item.id || `sch-${Date.now()}`;
-  const fullItem: ScheduleItem = {
-    id,
+  return {
+    id: item.id || `sch-${Date.now()}`,
     title: item.title,
     day_label: item.day_label,
     time_label: item.time_label,
     description: item.description || '',
     format: item.format || 'Studio & Online',
-    sort_order: item.sort_order ?? current.length,
+    sort_order: item.sort_order ?? 0,
     active: item.active !== false,
   };
-  const existingIndex = current.findIndex((s) => s.id === id);
-  const updated = existingIndex > -1
-    ? current.map((s, i) => (i === existingIndex ? fullItem : s))
-    : [...current, fullItem];
-  setStored('tfs_schedule_items', updated);
-  try {
-    if (item.id && !item.id.startsWith('sch-')) {
-      await supabaseAdmin.from('schedule_items').upsert(fullItem);
-    } else {
-      const { id: _, ...insertPayload } = fullItem;
-      await supabaseAdmin.from('schedule_items').insert(insertPayload);
-    }
-  } catch {}
-  broadcastSync('catalogs', 'update', fullItem.id);
-  return fullItem;
 }
 
-export async function deleteScheduleItem(id: string, itemTitle?: string): Promise<void> {
-  const current = getStored<ScheduleItem[]>('tfs_schedule_items', []);
-  const matched = current.find((s) => s.id === id);
-  const title = itemTitle || matched?.title;
-  setStored('tfs_schedule_items', current.filter((s) => s.id !== id && (!title || s.title !== title)));
-  try {
-    if (isUuid(id)) {
-      const { error } = await supabaseAdmin.from('schedule_items').delete().eq('id', id);
-      if (error && title) {
-        await supabaseAdmin.from('schedule_items').delete().eq('title', title);
-      }
-    } else if (title) {
-      await supabaseAdmin.from('schedule_items').delete().eq('title', title);
-    }
-  } catch (e) {
-    console.warn('deleteScheduleItem error:', e);
-  }
-  broadcastSync('catalogs', 'delete', id);
-}
+export async function deleteScheduleItem(_id: string, _itemTitle?: string): Promise<void> {}
 
 // ----------------- DEFAULT ACTIVE STUDENTS & SEEDING -----------------
 
@@ -578,6 +401,7 @@ export async function seedStudentsToSupabase(students = getDefaultStudents()): P
 
 export async function loadStudents(): Promise<StudentProfile[]> {
   const studentMap = new Map<string, StudentProfile>();
+  let hadRemoteFetchError = false;
 
   try {
     // Helper to find existing student in studentMap by id or case-insensitive email
@@ -599,7 +423,10 @@ export async function loadStudents(): Promise<StudentProfile[]> {
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (stdDataErr) console.warn('Supabase students_data fetch notice:', stdDataErr.message);
+      if (stdDataErr) {
+        hadRemoteFetchError = true;
+        console.warn('Supabase students_data fetch notice:', stdDataErr.message);
+      }
       if (stdDataList && stdDataList.length > 0) {
         for (const row of stdDataList) {
           const sid = row.id || `std-${Date.now()}`;
@@ -833,9 +660,10 @@ export async function loadStudents(): Promise<StudentProfile[]> {
       }
     }
 
-    // 3. Check auth users list for any with student role or matching student_profiles
-    try {
-      const { data: authData } = await supabaseAdmin.auth.admin.listUsers();
+    // 3. Check auth users list for any with student role or matching student_profiles (requires service role key)
+    if (hasAdminSecretKey) {
+      try {
+        const { data: authData } = await supabaseAdmin.auth.admin.listUsers();
       if (authData?.users) {
         for (const u of authData.users) {
           if (u.app_metadata?.role === 'student' && u.email) {
@@ -896,10 +724,12 @@ export async function loadStudents(): Promise<StudentProfile[]> {
           }
         }
       }
-    } catch (authSyncErr) {
-      console.warn('Auth users lookup warning:', authSyncErr);
+      } catch (authSyncErr) {
+        console.warn('Auth users lookup warning:', authSyncErr);
+      }
     }
   } catch (err) {
+    hadRemoteFetchError = true;
     console.error('Error synchronizing database students:', err);
   }
 
@@ -915,16 +745,18 @@ export async function loadStudents(): Promise<StudentProfile[]> {
     studentMap.delete(id);
   }
 
-  // 6. If all remote tables are empty, load active defaults and auto-seed Supabase
+  // 6. If all remote tables are empty (and fetch succeeded), load active defaults and auto-seed Supabase
   if (studentMap.size === 0) {
     const cachedPre = getStored<StudentProfile[]>('tfs_students', []).filter((s) => !MOCK_IDS.has(s.id));
     const defaults = cachedPre.length > 0 ? cachedPre : getDefaultStudents();
     for (const d of defaults) {
       studentMap.set(d.id, d);
     }
-    try {
-      window.setTimeout(() => void seedStudentsToSupabase(defaults), 150);
-    } catch {}
+    if (!hadRemoteFetchError) {
+      try {
+        window.setTimeout(() => void seedStudentsToSupabase(defaults), 150);
+      } catch {}
+    }
   }
 
   // Merge extra local metadata (like custom notes or preferred slot or progress) if present
@@ -1002,49 +834,51 @@ export async function saveStudent(student: Partial<StudentProfile> & { first_nam
     ? student.id
     : '';
 
-  // 1. Verify or establish real auth user in auth.users so foreign key constraint profiles_id_fkey succeeds
-  try {
-    const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
-    let matchedUser = usersData?.users?.find(
-      (u: any) =>
-        (email && u.email?.toLowerCase() === email.toLowerCase()) ||
-        (authUserId && u.id === authUserId)
-    );
+  // 1. Verify or establish real auth user in auth.users when service role key is configured
+  if (hasAdminSecretKey) {
+    try {
+      const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
+      let matchedUser = usersData?.users?.find(
+        (u: any) =>
+          (email && u.email?.toLowerCase() === email.toLowerCase()) ||
+          (authUserId && u.id === authUserId)
+      );
 
-    if (matchedUser) {
-      authUserId = matchedUser.id;
-      // Ensure app_metadata has student role
-      await supabaseAdmin.auth.admin.updateUserById(authUserId, {
-        app_metadata: { role: 'student' },
-        user_metadata: { full_name: fullName },
-      });
-    } else {
-      // Create user in auth.users
-      const tempPass = 'TFS@' + Math.floor(100000 + Math.random() * 900000);
-      const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-        email,
-        password: tempPass,
-        email_confirm: true,
-        user_metadata: { full_name: fullName },
-        app_metadata: { role: 'student' },
-      });
+      if (matchedUser) {
+        authUserId = matchedUser.id;
+        // Ensure app_metadata has student role
+        await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+          app_metadata: { role: 'student' },
+          user_metadata: { full_name: fullName },
+        });
+      } else {
+        // Create user in auth.users
+        const tempPass = 'TFS@' + Math.floor(100000 + Math.random() * 900000);
+        const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+          email,
+          password: tempPass,
+          email_confirm: true,
+          user_metadata: { full_name: fullName },
+          app_metadata: { role: 'student' },
+        });
 
-      if (created?.user) {
-        authUserId = created.user.id;
-      } else if (createErr) {
-        // If user already exists in auth, refetch users list to find their ID
-        const { data: refetched } = await supabaseAdmin.auth.admin.listUsers();
-        const found = refetched?.users?.find((u: any) => u.email?.toLowerCase() === email.toLowerCase());
-        if (found) {
-          authUserId = found.id;
-          await supabaseAdmin.auth.admin.updateUserById(authUserId, {
-            app_metadata: { role: 'student' },
-          });
+        if (created?.user) {
+          authUserId = created.user.id;
+        } else if (createErr) {
+          // If user already exists in auth, refetch users list to find their ID
+          const { data: refetched } = await supabaseAdmin.auth.admin.listUsers();
+          const found = refetched?.users?.find((u: any) => u.email?.toLowerCase() === email.toLowerCase());
+          if (found) {
+            authUserId = found.id;
+            await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+              app_metadata: { role: 'student' },
+            });
+          }
         }
       }
+    } catch (authErr) {
+      console.warn('Auth user sync warning in saveStudent:', authErr);
     }
-  } catch (authErr) {
-    console.warn('Auth user sync warning in saveStudent:', authErr);
   }
 
   // Fallback to existing or random UUID only if auth admin was unreachable
@@ -1089,7 +923,7 @@ export async function saveStudent(student: Partial<StudentProfile> & { first_nam
   };
 
   // Sync to auth user_metadata so it persists across devices in Supabase Auth
-  if (authUserId) {
+  if (hasAdminSecretKey && authUserId) {
     try {
       const { data: uData } = await supabaseAdmin.auth.admin.getUserById(authUserId);
       await supabaseAdmin.auth.admin.updateUserById(authUserId, {
@@ -1343,7 +1177,7 @@ export async function saveStudentProgress(
   }
 
   // 2. Sync to Supabase auth user_metadata if studentId is UUID
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId)) {
+  if (hasAdminSecretKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId)) {
     try {
       const { data: uData } = await supabaseAdmin.auth.admin.getUserById(studentId);
       if (uData?.user) {
@@ -1432,23 +1266,25 @@ export async function deleteStudent(id: string, email?: string): Promise<{ succe
       await supabaseAdmin.from('profiles').delete().eq('email', studentEmail);
     }
 
-    // 6. Find auth user and delete from auth.users
-    let targetAuthId = validUuid || '';
-    if (!targetAuthId && studentEmail) {
-      try {
-        const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
-        const found = usersData?.users?.find((u: any) => u.email?.toLowerCase() === studentEmail.toLowerCase());
-        if (found) {
-          targetAuthId = found.id;
-        }
-      } catch {}
-    }
+    // 6. Find auth user and delete from auth.users (requires service role key)
+    if (hasAdminSecretKey) {
+      let targetAuthId = validUuid || '';
+      if (!targetAuthId && studentEmail) {
+        try {
+          const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
+          const found = usersData?.users?.find((u: any) => u.email?.toLowerCase() === studentEmail.toLowerCase());
+          if (found) {
+            targetAuthId = found.id;
+          }
+        } catch {}
+      }
 
-    if (targetAuthId) {
-      try {
-        await supabaseAdmin.auth.admin.deleteUser(targetAuthId);
-      } catch (authDelErr) {
-        console.warn('Auth user delete notice:', authDelErr);
+      if (targetAuthId) {
+        try {
+          await supabaseAdmin.auth.admin.deleteUser(targetAuthId);
+        } catch (authDelErr) {
+          console.warn('Auth user delete notice:', authDelErr);
+        }
       }
     }
   } catch (err: any) {
@@ -1802,6 +1638,15 @@ export async function fetchFeePayments(): Promise<FeePaymentRecord[]> {
   return loadStoredFeePayments();
 }
 
+async function getFeeWriteClient() {
+  if (hasAdminSecretKey) return supabaseAdmin;
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) return supabase;
+  } catch {}
+  return supabaseAdmin;
+}
+
 export async function saveFeePaymentRecord(record: FeePaymentRecord): Promise<void> {
   const current = loadStoredFeePayments();
   const existing = current.findIndex((p) => p.payment_reference === record.payment_reference);
@@ -1812,7 +1657,8 @@ export async function saveFeePaymentRecord(record: FeePaymentRecord): Promise<vo
 
   // 1. Sync to Supabase fee_payments table
   try {
-    await supabase.from('fee_payments').upsert({
+    const client = await getFeeWriteClient();
+    const { error: upsertErr } = await client.from('fee_payments').upsert({
       payment_reference: record.payment_reference,
       payment_status: record.payment_status,
       utr: record.utr,
@@ -1828,6 +1674,7 @@ export async function saveFeePaymentRecord(record: FeePaymentRecord): Promise<vo
       verified_at: record.verified_at || null,
       created_at: record.timestamp || new Date().toISOString(),
     }, { onConflict: 'payment_reference' });
+    if (upsertErr) console.warn('Supabase fee_payments upsert notice:', upsertErr.message);
   } catch (supaErr) {
     console.warn('Could not sync fee payment to Supabase fee_payments:', supaErr);
   }
@@ -1875,10 +1722,11 @@ export async function deleteFeePaymentRecord(id: string): Promise<void> {
     current.filter((p) => p.id !== id && p.payment_reference !== id)
   );
   try {
+    const client = await getFeeWriteClient();
     if (isUuid(id)) {
-      await supabaseAdmin.from('fee_payments').delete().or(`id.eq.${id},payment_reference.eq.${id}`);
+      await client.from('fee_payments').delete().or(`id.eq.${id},payment_reference.eq.${id}`);
     } else {
-      await supabaseAdmin.from('fee_payments').delete().eq('payment_reference', id);
+      await client.from('fee_payments').delete().eq('payment_reference', id);
     }
   } catch (e) {
     console.warn('deleteFeePaymentRecord error:', e);
@@ -1890,61 +1738,154 @@ export async function deleteFeePaymentRecord(id: string): Promise<void> {
 export async function updateFeePaymentStatus(
   paymentId: string,
   newStatus: 'PENDING VERIFICATION' | 'VERIFIED' | 'REJECTED',
-  notes?: string
+  notes?: string,
+  paymentHint?: Partial<FeePaymentRecord>
 ): Promise<void> {
   const current = loadStoredFeePayments();
-  const updated = current.map((p) => {
-    if (p.id === paymentId || p.payment_reference === paymentId) {
-      return {
-        ...p,
-        payment_status: newStatus,
-        notes: notes || p.notes,
-        verified_at: newStatus === 'VERIFIED' ? new Date().toISOString() : p.verified_at,
-      };
-    }
-    return p;
-  });
+  const nowIso = new Date().toISOString();
+  const verifiedAtVal = newStatus === 'VERIFIED' ? nowIso : (paymentHint?.verified_at || undefined);
+
+  const existingIdx = current.findIndex((p) => p.id === paymentId || p.payment_reference === paymentId);
+  const matched: FeePaymentRecord | undefined =
+    existingIdx > -1
+      ? current[existingIdx]
+      : paymentHint
+        ? {
+            id: paymentHint.id || paymentHint.payment_reference || paymentId,
+            timestamp: paymentHint.timestamp || nowIso,
+            payment_reference: paymentHint.payment_reference || paymentId,
+            payment_status: newStatus,
+            utr: paymentHint.utr || '',
+            payer_name: paymentHint.payer_name || '',
+            student_name: paymentHint.student_name || '',
+            student_email: paymentHint.student_email || '',
+            phone: paymentHint.phone || '',
+            curriculum: paymentHint.curriculum || 'Guitar',
+            class_type: paymentHint.class_type || 'Home Visit',
+            addons: paymentHint.addons || 'None',
+            amount: Number(paymentHint.amount || 0),
+            notes: notes ?? paymentHint.notes ?? '',
+            verified_at: verifiedAtVal,
+          }
+        : undefined;
+
+  const updated =
+    existingIdx > -1
+      ? current.map((p, idx) =>
+          idx === existingIdx
+            ? {
+                ...p,
+                payment_status: newStatus,
+                notes: notes !== undefined ? notes : p.notes,
+                verified_at: newStatus === 'VERIFIED' ? nowIso : p.verified_at,
+              }
+            : p
+        )
+      : matched
+        ? [matched, ...current]
+        : current;
   setStored('tfs_fee_payments', updated);
 
-  const matched = current.find((p) => p.id === paymentId || p.payment_reference === paymentId);
+  const payRef = matched?.payment_reference || paymentId;
 
-  // 1. Sync status to Supabase fee_payments table
+  // 1. Sync status to Supabase fee_payments table (use authenticated admin session if present so RLS USING passes)
   try {
-    await supabaseAdmin
-      .from('fee_payments')
-      .update({
+    const writeClient = await getFeeWriteClient();
+    const updatePayload = {
+      payment_status: newStatus,
+      notes: notes !== undefined ? notes : (matched?.notes || ''),
+      verified_at: newStatus === 'VERIFIED' ? nowIso : (matched?.verified_at || null),
+    };
+
+    const runUpdate = async (client: typeof supabaseAdmin) => {
+      const q = client.from('fee_payments').update(updatePayload);
+      const fq = isUuid(paymentId)
+        ? q.or(`id.eq.${paymentId},payment_reference.eq.${payRef}`)
+        : q.eq('payment_reference', payRef);
+      return fq.select('id, payment_reference');
+    };
+
+    let { data: updatedRows, error: updateErr } = await runUpdate(writeClient);
+    if ((updateErr || !updatedRows || updatedRows.length === 0) && writeClient !== supabaseAdmin) {
+      ({ data: updatedRows, error: updateErr } = await runUpdate(supabaseAdmin));
+    }
+
+    if (updateErr) {
+      console.warn('Could not update fee_payments in Supabase:', updateErr.message);
+    }
+
+    // Only attempt insert/upsert if the record has no Supabase UUID yet (e.g. Google Sheets-only row)
+    if (!updateErr && (!updatedRows || updatedRows.length === 0) && matched && !isUuid(paymentId)) {
+      const rowPayload = {
+        payment_reference: payRef,
         payment_status: newStatus,
-        notes: notes || matched?.notes || '',
-        verified_at: newStatus === 'VERIFIED' ? new Date().toISOString() : (matched?.verified_at || null),
-      })
-      .or(`payment_reference.eq.${matched?.payment_reference || paymentId},id.eq.${paymentId}`);
+        utr: matched.utr || '',
+        payer_name: matched.payer_name || '',
+        student_name: matched.student_name || '',
+        student_email: matched.student_email || '',
+        phone: matched.phone || '',
+        curriculum: matched.curriculum || 'Guitar',
+        class_type: matched.class_type || 'Home Visit',
+        addons: matched.addons || 'None',
+        amount: Number(matched.amount || 0),
+        notes: updatePayload.notes,
+        verified_at: updatePayload.verified_at,
+        created_at: matched.timestamp || nowIso,
+      };
+      const { error: upsertErr } = await writeClient
+        .from('fee_payments')
+        .upsert(rowPayload, { onConflict: 'payment_reference' });
+      if (upsertErr) {
+        console.warn('Could not upsert fee_payments in Supabase:', upsertErr.message);
+      }
+    }
   } catch (err) {
     console.warn('Could not update fee_payments in Supabase:', err);
   }
 
-  // 2. If verified, automatically update student fee status in database across students_data and student_profiles
-  if (matched && matched.student_email && newStatus === 'VERIFIED') {
-    const nowIso = new Date().toISOString();
+  // 2. Sync student fee_status across students_data, student_profiles, and local cache
+  if (matched?.student_email) {
+    const emailTrimmed = matched.student_email.trim();
+    const targetFeeStatus =
+      newStatus === 'VERIFIED'
+        ? 'Up to date'
+        : newStatus === 'REJECTED'
+          ? 'Payment Rejected'
+          : 'Pending Verification';
+
+    const studentPatch: Record<string, any> = {
+      fee_status: targetFeeStatus,
+      updated_at: nowIso,
+    };
+    if (newStatus === 'VERIFIED') {
+      studentPatch.status = 'active';
+    }
+
     try {
-      await supabaseAdmin
-        .from('students_data')
-        .update({
-          fee_status: 'Up to date',
-          status: 'active',
-          updated_at: nowIso,
-        })
-        .or(`email.ilike.${matched.student_email.trim()}`);
+      await supabaseAdmin.from('students_data').update(studentPatch).ilike('email', emailTrimmed);
     } catch {}
 
     try {
-      await supabaseAdmin
-        .from('student_profiles')
-        .update({
-          fee_status: 'Up to date',
-          status: 'active',
-          updated_at: nowIso,
-        })
-        .or(`email.ilike.${matched.student_email.trim()}`);
+      await supabaseAdmin.from('student_profiles').update(studentPatch).ilike('email', emailTrimmed);
+    } catch {}
+
+    try {
+      const cachedStudents = getStored<StudentProfile[]>('tfs_students', []);
+      if (cachedStudents.length > 0) {
+        setStored(
+          'tfs_students',
+          cachedStudents.map((s) =>
+            s.email && s.email.toLowerCase().trim() === emailTrimmed.toLowerCase()
+              ? {
+                  ...s,
+                  fee_status: targetFeeStatus,
+                  status: newStatus === 'VERIFIED' ? 'active' : s.status,
+                  updated_at: nowIso,
+                }
+              : s
+          )
+        );
+      }
     } catch {}
   }
 
@@ -1954,13 +1895,13 @@ export async function updateFeePaymentStatus(
     try {
       const formBody = new URLSearchParams();
       formBody.append('action', 'updateFeeStatus');
-      formBody.append('paymentReference', matched.payment_reference || paymentId);
+      formBody.append('paymentReference', payRef);
       formBody.append('paymentStatus', newStatus);
       formBody.append('studentName', matched.student_name || '');
       formBody.append('studentEmail', matched.student_email || '');
       formBody.append('amount', String(matched.amount || ''));
       formBody.append('utr', matched.utr || '');
-      formBody.append('notes', notes || matched.notes || '');
+      formBody.append('notes', notes !== undefined ? notes : (matched.notes || ''));
 
       await fetch(apiUrl, {
         method: 'POST',
@@ -1978,11 +1919,7 @@ export async function updateFeePaymentStatus(
 }
 
 export async function loadDiscounts(): Promise<any[]> {
-  try {
-    const { data, error } = await supabaseAdmin.from('discounts').select('*').eq('active', true);
-    if (!error && data) return data;
-  } catch {}
-  return [];
+  return [...SITE_DISCOUNTS];
 }
 
 export async function recordStudentPayment(payload: {

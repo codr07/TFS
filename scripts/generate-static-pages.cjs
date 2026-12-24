@@ -6,6 +6,7 @@ const template = fs.readFileSync('dist/index.html', 'utf8');
 
 function generateHtml(options) {
   let content = template;
+  const squareUrl = options.squareImage || options.image;
   content = content.replace(/<title>[\s\S]*?<\/title>/, `<title>${options.title}</title>`);
   content = content.replace(/<meta name="description" content="[\s\S]*?" \/>/, `<meta name="description" content="${options.description}" />`);
   if (options.keywords) {
@@ -15,17 +16,12 @@ function generateHtml(options) {
   content = content.replace(/<meta property="og:title" content="[\s\S]*?" \/>/, `<meta property="og:title" content="${options.title}" />`);
   content = content.replace(/<meta property="og:description" content="[\s\S]*?" \/>/, `<meta property="og:description" content="${options.description}" />`);
   content = content.replace(/<meta property="og:url" content="[\s\S]*?" \/>/, `<meta property="og:url" content="${options.url}" />`);
-  content = content.replace(/<meta property="og:image" content="[\s\S]*?" \/>/, `<meta property="og:image" content="${options.image}" />`);
-  content = content.replace(/<meta property="og:image:secure_url" content="[\s\S]*?" \/>/, `<meta property="og:image:secure_url" content="${options.image}" />`);
+  content = content.replace(/https:\/\/thefretboardsociety\.netlify\.app\/images\/share\/square\/home-share-sq\.jpg\?v=3/g, squareUrl);
+  content = content.replace(/https:\/\/thefretboardsociety\.netlify\.app\/images\/share\/home-share\.jpg\?v=3/g, options.image);
   content = content.replace(/<meta property="og:image:alt" content="[\s\S]*?" \/>/, `<meta property="og:image:alt" content="${options.title}" />`);
   content = content.replace(/<meta name="twitter:title" content="[\s\S]*?" \/>/, `<meta name="twitter:title" content="${options.title}" />`);
-  content = content.replace(/<meta property="twitter:title" content="[\s\S]*?" \/>/, `<meta property="twitter:title" content="${options.title}" />`);
   content = content.replace(/<meta name="twitter:description" content="[\s\S]*?" \/>/, `<meta name="twitter:description" content="${options.description}" />`);
-  content = content.replace(/<meta property="twitter:description" content="[\s\S]*?" \/>/, `<meta property="twitter:description" content="${options.description}" />`);
-  content = content.replace(/<meta name="twitter:image" content="[\s\S]*?" \/>/, `<meta name="twitter:image" content="${options.image}" />`);
-  content = content.replace(/<meta property="twitter:image" content="[\s\S]*?" \/>/, `<meta property="twitter:image" content="${options.image}" />`);
   content = content.replace(/<meta name="twitter:url" content="[\s\S]*?" \/>/, `<meta name="twitter:url" content="${options.url}" />`);
-  content = content.replace(/<meta property="twitter:url" content="[\s\S]*?" \/>/, `<meta property="twitter:url" content="${options.url}" />`);
   return content;
 }
 
@@ -36,7 +32,8 @@ const pages = [
     description: 'Discover the story, philosophy, and pedagogy of The Fretboard Society. Bridging mechanical technique and deep musical theory.',
     keywords: 'about fretboard society, guitar instructor kolkata, sankha saha guitar, music philosophy',
     url: 'https://thefretboardsociety.netlify.app/about',
-    image: 'https://thefretboardsociety.netlify.app/images/share/about-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/about-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/about-share.jpg?v=3'
   },
   {
     dir: 'dist/classes',
@@ -44,7 +41,8 @@ const pages = [
     description: 'Explore tailored class pathways: Beginner Chords, Fingerstyle, Intermediate, Advanced extensions, and Dotara Ukulele modules.',
     keywords: 'guitar classes kolkata, fingerstyle guitar lessons, home visit guitar, online ukulele classes',
     url: 'https://thefretboardsociety.netlify.app/classes',
-    image: 'https://thefretboardsociety.netlify.app/images/share/classes-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/classes-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/classes-share.jpg?v=3'
   },
   {
     dir: 'dist/curriculum',
@@ -52,7 +50,8 @@ const pages = [
     description: 'Review the modular learning map for Acoustic Guitar, Standard Ukulele, and Dotara Ukulele from foundational chords to masterclass fingerstyle.',
     keywords: 'guitar curriculum, ukulele syllabus, dotara ukulele, fretboard harmony, songwriting module',
     url: 'https://thefretboardsociety.netlify.app/curriculum',
-    image: 'https://thefretboardsociety.netlify.app/images/share/curriculum-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/curriculum-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/curriculum-share.jpg?v=3'
   },
   {
     dir: 'dist/schedule',
@@ -60,7 +59,8 @@ const pages = [
     description: 'View active class windows and book your personalized session for Home Visit, Home Tuition, or Online Tuition across Friday, Saturday, and Sunday.',
     keywords: 'weekend guitar classes, guitar slot booking, sunday music batch, kolkata guitar schedule',
     url: 'https://thefretboardsociety.netlify.app/schedule',
-    image: 'https://thefretboardsociety.netlify.app/images/share/schedule-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/schedule-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/schedule-share.jpg?v=3'
   },
   {
     dir: 'dist/fees',
@@ -68,7 +68,8 @@ const pages = [
     description: 'Transparent pricing for Home Visit, Home Tuition, and Online guitar and ukulele training. Includes Songwriting and Composing add-ons.',
     keywords: 'guitar class fees kolkata, ukulele tuition fees, home visit guitar fee, online guitar tuition',
     url: 'https://thefretboardsociety.netlify.app/fees',
-    image: 'https://thefretboardsociety.netlify.app/images/share/fees-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/fees-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/fees-share.jpg?v=3'
   },
   {
     dir: 'dist/faq',
@@ -76,7 +77,8 @@ const pages = [
     description: 'Find clear answers regarding instruments, age eligibility, practice commitments, online options, and acoustic guitar training at TFS.',
     keywords: 'guitar lessons faq, beginner guitar questions, ukulele learning faq, age for guitar',
     url: 'https://thefretboardsociety.netlify.app/faq',
-    image: 'https://thefretboardsociety.netlify.app/images/share/faq-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/faq-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/faq-share.jpg?v=3'
   },
   {
     dir: 'dist/contact',
@@ -84,7 +86,8 @@ const pages = [
     description: 'Get in touch with The Fretboard Society. Connect via phone, WhatsApp, email, or visit our central Kolkata location for inquiries.',
     keywords: 'contact the fretboard society, guitar teacher kolkata, music academy contact, book guitar trial',
     url: 'https://thefretboardsociety.netlify.app/contact',
-    image: 'https://thefretboardsociety.netlify.app/images/share/contact-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/contact-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/contact-share.jpg?v=3'
   },
   {
     dir: 'dist/admissionform',
@@ -92,7 +95,8 @@ const pages = [
     description: 'Official digital admission form for new students enrolling into acoustic guitar or ukulele programs at The Fretboard Society.',
     keywords: 'guitar admission form, enroll music class, TFS student registration',
     url: 'https://thefretboardsociety.netlify.app/admissionform',
-    image: 'https://thefretboardsociety.netlify.app/images/admission-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/admission-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/admission-share.jpg?v=3'
   },
   {
     dir: 'dist/feepayment',
@@ -100,7 +104,8 @@ const pages = [
     description: 'Secure student portal for monthly tuition fee payments with instant UPI verification and digital receipt generation.',
     keywords: 'pay guitar fee, TFS monthly fee, student tuition upi payment',
     url: 'https://thefretboardsociety.netlify.app/feepayment',
-    image: 'https://thefretboardsociety.netlify.app/images/fee-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/fee-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/fee-share.jpg?v=3'
   },
   {
     dir: 'dist/terms',
@@ -108,7 +113,8 @@ const pages = [
     description: 'Comprehensive policies, enrollment rules, attendance guidelines, and code of conduct for The Fretboard Society.',
     keywords: 'terms and conditions, enrollment policy, attendance rules, TFS academy terms',
     url: 'https://thefretboardsociety.netlify.app/terms',
-    image: 'https://thefretboardsociety.netlify.app/images/share/terms-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/terms-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/terms-share.jpg?v=3'
   },
   {
     dir: 'dist/privacypolicy',
@@ -116,7 +122,8 @@ const pages = [
     description: 'Our commitment to data protection, transparency, and secure handling of student information.',
     keywords: 'privacy policy, student data security, data protection TFS',
     url: 'https://thefretboardsociety.netlify.app/privacypolicy',
-    image: 'https://thefretboardsociety.netlify.app/images/share/privacy-share.jpg'
+    squareImage: 'https://thefretboardsociety.netlify.app/images/share/square/privacy-share-sq.jpg?v=3',
+    image: 'https://thefretboardsociety.netlify.app/images/share/privacy-share.jpg?v=3'
   }
 ];
 

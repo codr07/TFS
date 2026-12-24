@@ -11,68 +11,68 @@ interface PageMeta {
 
 const SITE_NAME = 'The Fretboard Society';
 const BASE_URL = 'https://thefretboardsociety.netlify.app';
-const DEFAULT_SHARE_IMAGE = `${BASE_URL}/images/share/home-share.jpg`;
+const DEFAULT_SHARE_IMAGE = `${BASE_URL}/images/share/square/home-share-sq.jpg?v=3`;
 
 const routeMetaMap: Record<string, PageMeta> = {
   '/': {
     title: 'The Fretboard Society | Acoustic Guitar & Ukulele Mastery',
     description: 'Learn acoustic guitar, fingerstyle, standard ukulele, and Dotara ukulele with structured, theory-driven, zero-lag lessons at The Fretboard Society.',
     keywords: 'guitar classes, acoustic guitar, fingerstyle guitar, ukulele classes, dotara ukulele, music lessons',
-    shareImage: `${BASE_URL}/images/share/home-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/home-share-sq.jpg?v=3`,
   },
   '/about': {
     title: 'About TFS | The Fretboard Society',
     description: 'Discover the story, philosophy, and pedagogy of The Fretboard Society. Bridging mechanical technique and deep musical theory.',
     keywords: 'about fretboard society, guitar instructor, guitar theory, music philosophy',
-    shareImage: `${BASE_URL}/images/share/about-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/about-share-sq.jpg?v=3`,
   },
   '/classes': {
     title: 'Our Classes | Acoustic Guitar & Ukulele Modules | TFS',
     description: 'Explore tailored class pathways: Beginner Chords, Fingerstyle, Intermediate, Advanced extensions, and Dotara Ukulele modules.',
     keywords: 'guitar modules, fingerstyle classes, beginner chords, advanced guitar lessons, dotara ukulele',
-    shareImage: `${BASE_URL}/images/share/classes-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/classes-share-sq.jpg?v=3`,
   },
   '/curriculum': {
     title: 'Comprehensive Curriculum | The Fretboard Society',
     description: 'Review the modular learning map for Acoustic Guitar, Standard Ukulele, and Dotara Ukulele from foundational chords to masterclass fingerstyle.',
     keywords: 'guitar curriculum, ukulele learning path, fretboard theory, chord shapes, tabs',
-    shareImage: `${BASE_URL}/images/share/curriculum-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/curriculum-share-sq.jpg?v=3`,
   },
   '/schedule': {
     title: 'Class Schedule & Slot Booking | The Fretboard Society',
     description: 'View active class windows and book your personalized session for Home Visit, Home Tuition, or Online Tuition across Friday, Saturday, and Sunday.',
     keywords: 'guitar class timings, book guitar slot, weekend music classes, home tuition guitar',
-    shareImage: `${BASE_URL}/images/share/schedule-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/schedule-share-sq.jpg?v=3`,
   },
   '/fees': {
     title: 'Fee Structure & Plans | The Fretboard Society',
     description: 'Transparent pricing for Home Visit, Home Tuition, and Online guitar and ukulele training. Includes Songwriting and Composing add-ons.',
     keywords: 'guitar class fees, tuition fees, ukulele rates, music production add-ons',
-    shareImage: `${BASE_URL}/images/share/fees-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/fees-share-sq.jpg?v=3`,
   },
   '/faq': {
     title: 'Frequently Asked Questions | The Fretboard Society',
     description: 'Find clear answers regarding instruments, age eligibility, practice commitments, online options, and acoustic guitar training at TFS.',
     keywords: 'guitar faq, beginner questions, ukulele questions, online music learning faq',
-    shareImage: `${BASE_URL}/images/share/faq-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/faq-share-sq.jpg?v=3`,
   },
   '/contact': {
     title: 'Contact Us | The Fretboard Society',
     description: 'Get in touch with The Fretboard Society. Connect via phone, WhatsApp, email, or visit our central Kolkata location for inquiries.',
     keywords: 'contact guitar teacher, fretboard society phone, music academy kolkata',
-    shareImage: `${BASE_URL}/images/share/contact-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/contact-share-sq.jpg?v=3`,
   },
   '/admissionform': {
     title: 'Student Admission Form | The Fretboard Society',
     description: 'Official digital admission form for new students enrolling into acoustic guitar or ukulele programs at The Fretboard Society.',
     keywords: 'guitar admission, enroll music class, TFS student registration',
-    shareImage: `${BASE_URL}/images/admission-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/admission-share-sq.jpg?v=3`,
   },
   '/feepayment': {
     title: 'Monthly Fee Payment | The Fretboard Society',
     description: 'Secure student portal for monthly tuition fee payments with instant UPI verification and digital receipt generation.',
     keywords: 'pay guitar fee, TFS fee payment, student portal upi',
-    shareImage: `${BASE_URL}/images/fee-share.jpg`,
+    shareImage: `${BASE_URL}/images/share/square/fee-share-sq.jpg?v=3`,
   },
   '/login': {
     title: 'Portal Login | The Fretboard Society',
@@ -223,8 +223,8 @@ export const SeoManager = () => {
     updateMetaTag('meta[property="og:image"]', 'content', shareImage);
     updateMetaTag('meta[property="og:image:secure_url"]', 'content', shareImage);
     updateMetaTag('meta[property="og:image:type"]', 'content', 'image/jpeg');
-    updateMetaTag('meta[property="og:image:width"]', 'content', '1200');
-    updateMetaTag('meta[property="og:image:height"]', 'content', '630');
+    updateMetaTag('meta[property="og:image:width"]', 'content', '800');
+    updateMetaTag('meta[property="og:image:height"]', 'content', '800');
     updateMetaTag('meta[property="og:image:alt"]', 'content', `${meta.title} - ${SITE_NAME}`);
     updateMetaTag('meta[property="og:site_name"]', 'content', SITE_NAME);
 

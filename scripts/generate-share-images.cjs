@@ -20,7 +20,9 @@ const heroImgBase64 = fs.readFileSync(path.join(rootDir, 'public', 'images', 'He
 const logoImgBase64 = fs.readFileSync(path.join(rootDir, 'public', 'images', 'logo_t.png')).toString('base64');
 
 const outShareDir = path.join(rootDir, 'public', 'images', 'share');
+const outSquareDir = path.join(rootDir, 'public', 'images', 'share', 'square');
 if (!fs.existsSync(outShareDir)) fs.mkdirSync(outShareDir, { recursive: true });
+if (!fs.existsSync(outSquareDir)) fs.mkdirSync(outSquareDir, { recursive: true });
 
 const PAGES = [
   {
@@ -315,36 +317,207 @@ function buildHtml(page) {
 </html>`;
 }
 
+function buildSquareHtml(page) {
+  const specsHtml = page.specs
+    .slice(0, 2)
+    .map(
+      (s) =>
+        `<span style="display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;background:rgba(11,14,20,0.94);border:1px solid rgba(212,175,55,0.45);color:#ebd082;font-size:13px;font-weight:600;">
+          <span style="width:6px;height:6px;border-radius:50%;background:${page.accent};display:inline-block;"></span>
+          ${s}
+        </span>`
+    )
+    .join('');
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 800px;
+    height: 800px;
+    overflow: hidden;
+    background: #050608;
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    color: #ffffff;
+  }
+  .canvas {
+    position: relative;
+    width: 800px;
+    height: 800px;
+    background-image: url('data:image/png;base64,${heroImgBase64}');
+    background-size: cover;
+    background-position: 22% top;
+    overflow: hidden;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(5,6,8,0.35) 0%, rgba(5,6,8,0.18) 28%, rgba(5,6,8,0.82) 56%, rgba(5,6,8,0.98) 78%, #050608 100%);
+  }
+  .frame {
+    position: absolute;
+    inset: 18px;
+    border-radius: 20px;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+    pointer-events: none;
+  }
+  .content {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 36px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px 7px 9px;
+    border-radius: 999px;
+    background: rgba(5, 6, 8, 0.85);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+  }
+  .brand-pill img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+  .brand-pill span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    color: #ebd082;
+  }
+  .route-pill {
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: rgba(7, 20, 17, 0.92);
+    border: 1px solid rgba(93, 211, 122, 0.35);
+    color: #5dd37a;
+    font-size: 11px;
+    font-weight: 600;
+    max-width: 290px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bottom-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .accent-bar {
+    width: 56px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #ebd082, ${page.accent});
+  }
+  h1 {
+    font-size: 44px;
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.75);
+  }
+  h2 {
+    font-size: 21px;
+    line-height: 1.25;
+    font-weight: 600;
+    color: #ebd082;
+  }
+  p {
+    font-size: 16px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.84);
+  }
+  .specs-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="scrim"></div>
+    <div class="frame"></div>
+    <div class="content">
+      <div class="top-row">
+        <div class="brand-pill">
+          <img src="data:image/png;base64,${logoImgBase64}" alt="TFS" />
+          <span>THE FRETBOARD SOCIETY</span>
+        </div>
+        <div class="route-pill">${page.route}</div>
+      </div>
+      <div class="bottom-block">
+        <div class="accent-bar"></div>
+        <h1>${page.title}</h1>
+        <h2>${page.subtitle}</h2>
+        <p>${page.description}</p>
+        <div class="specs-row">
+          ${specsHtml}
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 const tempHtmlPath = path.join(rootDir, 'scripts', '.tmp-share.html');
 const tempPngPath = path.join(rootDir, 'scripts', '.tmp-share.png');
+
+const saveJpegFromHtml = (html, width, height, outPath) => {
+  fs.writeFileSync(tempHtmlPath, html, 'utf8');
+  const fileUrl = `file:///${tempHtmlPath.replace(/\\/g, '/')}`;
+
+  execFileSync(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--force-device-scale-factor=1',
+      `--window-size=${width},${height}`,
+      `--screenshot=${tempPngPath}`,
+      fileUrl,
+    ],
+    { stdio: 'ignore' }
+  );
+
+  const psCmd = `Add-Type -AssemblyName System.Drawing; $img = [System.Drawing.Image]::FromFile('${tempPngPath.replace(/'/g, "''")}'); $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }; $ep = New-Object System.Drawing.Imaging.EncoderParameters(1); $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 86L); $img.Save('${outPath.replace(/'/g, "''")}', $enc, $ep); $img.Dispose();`;
+  execFileSync('powershell', ['-NoProfile', '-Command', psCmd], { stdio: 'ignore' });
+};
 
 try {
   for (const page of PAGES) {
     const outPath = path.join(rootDir, 'public', 'images', page.file);
     const outDir = path.dirname(outPath);
     if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+    saveJpegFromHtml(buildHtml(page), 1200, 630, outPath);
 
-    fs.writeFileSync(tempHtmlPath, buildHtml(page), 'utf8');
-    const fileUrl = `file:///${tempHtmlPath.replace(/\\/g, '/')}`;
+    const sqName = path.basename(page.file).replace('.jpg', '-sq.jpg');
+    const sqPath = path.join(outSquareDir, sqName);
+    saveJpegFromHtml(buildSquareHtml(page), 800, 800, sqPath);
 
-    execFileSync(
-      browserPath,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--hide-scrollbars',
-        '--force-device-scale-factor=1',
-        '--window-size=1200,630',
-        `--screenshot=${tempPngPath}`,
-        fileUrl,
-      ],
-      { stdio: 'ignore' }
-    );
-
-    // Convert 1200x630 PNG -> crisp lightweight JPEG (quality 86, ~100-140 KB) for instant mobile OG loading
-    const psCmd = `Add-Type -AssemblyName System.Drawing; $img = [System.Drawing.Image]::FromFile('${tempPngPath.replace(/'/g, "''")}'); $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }; $ep = New-Object System.Drawing.Imaging.EncoderParameters(1); $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 86L); $img.Save('${outPath.replace(/'/g, "''")}', $enc, $ep); $img.Dispose();`;
-    execFileSync('powershell', ['-NoProfile', '-Command', psCmd], { stdio: 'ignore' });
-    console.log(`Generated ${page.file}`);
+    console.log(`Generated ${page.file} + share/square/${sqName}`);
   }
 } finally {
   if (fs.existsSync(tempHtmlPath)) fs.unlinkSync(tempHtmlPath);

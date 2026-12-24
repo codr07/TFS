@@ -24,7 +24,7 @@ if (!fs.existsSync(outShareDir)) fs.mkdirSync(outShareDir, { recursive: true });
 
 const PAGES = [
   {
-    file: 'share/home-share.png',
+    file: 'share/home-share.jpg',
     route: 'thefretboardsociety.netlify.app',
     title: 'The Fretboard Society',
     subtitle: 'Acoustic Guitar, Fingerstyle & Ukulele Mastery',
@@ -33,7 +33,7 @@ const PAGES = [
     accent: '#d4af37',
   },
   {
-    file: 'share/about-share.png',
+    file: 'share/about-share.jpg',
     route: 'thefretboardsociety.netlify.app/about',
     title: 'About The Academy',
     subtitle: 'Where Technique Meets Musical Theory',
@@ -42,7 +42,7 @@ const PAGES = [
     accent: '#ebd082',
   },
   {
-    file: 'share/classes-share.png',
+    file: 'share/classes-share.jpg',
     route: 'thefretboardsociety.netlify.app/classes',
     title: 'Classes & Learning Modes',
     subtitle: 'Home Visit, Home Tuition & Online',
@@ -51,7 +51,7 @@ const PAGES = [
     accent: '#5dd37a',
   },
   {
-    file: 'share/curriculum-share.png',
+    file: 'share/curriculum-share.jpg',
     route: 'thefretboardsociety.netlify.app/curriculum',
     title: 'The TFS Curriculum',
     subtitle: 'Basic to Masterclass Pathways',
@@ -60,7 +60,7 @@ const PAGES = [
     accent: '#d4af37',
   },
   {
-    file: 'share/schedule-share.png',
+    file: 'share/schedule-share.jpg',
     route: 'thefretboardsociety.netlify.app/schedule',
     title: 'Weekend Class Schedule',
     subtitle: 'Friday, Saturday & Sunday Windows',
@@ -69,7 +69,7 @@ const PAGES = [
     accent: '#ebd082',
   },
   {
-    file: 'share/fees-share.png',
+    file: 'share/fees-share.jpg',
     route: 'thefretboardsociety.netlify.app/fees',
     title: 'Transparent Fee Structure',
     subtitle: 'Monthly Tuition & Add-On Modules',
@@ -78,7 +78,7 @@ const PAGES = [
     accent: '#5dd37a',
   },
   {
-    file: 'share/faq-share.png',
+    file: 'share/faq-share.jpg',
     route: 'thefretboardsociety.netlify.app/faq',
     title: 'Frequently Asked Questions',
     subtitle: 'Instruments, Age, Practice & Plans',
@@ -87,7 +87,7 @@ const PAGES = [
     accent: '#d4af37',
   },
   {
-    file: 'share/contact-share.png',
+    file: 'share/contact-share.jpg',
     route: 'thefretboardsociety.netlify.app/contact',
     title: 'Contact & Inquiries',
     subtitle: 'Kolkata Studio & Direct Support',
@@ -96,7 +96,7 @@ const PAGES = [
     accent: '#ebd082',
   },
   {
-    file: 'admission-share.png',
+    file: 'admission-share.jpg',
     route: 'thefretboardsociety.netlify.app/admissionform',
     title: 'Student Admission Form',
     subtitle: 'Official Academy Enrollment',
@@ -105,7 +105,7 @@ const PAGES = [
     accent: '#d4af37',
   },
   {
-    file: 'fee-share.png',
+    file: 'fee-share.jpg',
     route: 'thefretboardsociety.netlify.app/feepayment',
     title: 'Monthly Fee Payment',
     subtitle: 'Verified Tuition & Digital Receipt',
@@ -114,7 +114,7 @@ const PAGES = [
     accent: '#5dd37a',
   },
   {
-    file: 'share/student-portal-share.png',
+    file: 'share/student-portal-share.jpg',
     route: 'thefretboardsociety.netlify.app/tfs-students',
     title: 'Student Corner Portal',
     subtitle: 'Schedule, Progress, ID Card & AI Tutor',
@@ -123,7 +123,7 @@ const PAGES = [
     accent: '#ebd082',
   },
   {
-    file: 'share/admin-share.png',
+    file: 'share/admin-share.jpg',
     route: 'thefretboardsociety.netlify.app/tfscontrol',
     title: 'TFS Control Center',
     subtitle: 'Academy Roster & Fee Verification',
@@ -132,7 +132,7 @@ const PAGES = [
     accent: '#d4af37',
   },
   {
-    file: 'share/terms-share.png',
+    file: 'share/terms-share.jpg',
     route: 'thefretboardsociety.netlify.app/terms',
     title: 'Terms & Conditions',
     subtitle: 'Enrollment, Attendance & Conduct',
@@ -141,7 +141,7 @@ const PAGES = [
     accent: '#ebd082',
   },
   {
-    file: 'share/privacy-share.png',
+    file: 'share/privacy-share.jpg',
     route: 'thefretboardsociety.netlify.app/privacypolicy',
     title: 'Privacy Policy',
     subtitle: 'Student Data Security & Transparency',
@@ -316,6 +316,7 @@ function buildHtml(page) {
 }
 
 const tempHtmlPath = path.join(rootDir, 'scripts', '.tmp-share.html');
+const tempPngPath = path.join(rootDir, 'scripts', '.tmp-share.png');
 
 try {
   for (const page of PAGES) {
@@ -334,15 +335,20 @@ try {
         '--hide-scrollbars',
         '--force-device-scale-factor=1',
         '--window-size=1200,630',
-        `--screenshot=${outPath}`,
+        `--screenshot=${tempPngPath}`,
         fileUrl,
       ],
       { stdio: 'ignore' }
     );
+
+    // Convert 1200x630 PNG -> crisp lightweight JPEG (quality 86, ~100-140 KB) for instant mobile OG loading
+    const psCmd = `Add-Type -AssemblyName System.Drawing; $img = [System.Drawing.Image]::FromFile('${tempPngPath.replace(/'/g, "''")}'); $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }; $ep = New-Object System.Drawing.Imaging.EncoderParameters(1); $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 86L); $img.Save('${outPath.replace(/'/g, "''")}', $enc, $ep); $img.Dispose();`;
+    execFileSync('powershell', ['-NoProfile', '-Command', psCmd], { stdio: 'ignore' });
     console.log(`Generated ${page.file}`);
   }
 } finally {
   if (fs.existsSync(tempHtmlPath)) fs.unlinkSync(tempHtmlPath);
+  if (fs.existsSync(tempPngPath)) fs.unlinkSync(tempPngPath);
 }
 
 console.log(`Done! Generated ${PAGES.length} share images.`);

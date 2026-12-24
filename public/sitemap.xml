@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/home-share.jpg</image:loc>
+      <image:title>The Fretboard Society | Acoustic Guitar &amp; Ukulele Mastery</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/about</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/about-share.jpg</image:loc>
+      <image:title>About TFS | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/classes</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/classes-share.jpg</image:loc>
+      <image:title>Our Classes | Acoustic Guitar &amp; Ukulele Modules</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/curriculum</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/curriculum-share.jpg</image:loc>
+      <image:title>Comprehensive Curriculum | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/schedule</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/schedule-share.jpg</image:loc>
+      <image:title>Class Schedule &amp; Slot Booking | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/fees</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/fees-share.jpg</image:loc>
+      <image:title>Fee Structure &amp; Plans | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/faq</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/faq-share.jpg</image:loc>
+      <image:title>Frequently Asked Questions | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/contact</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/contact-share.jpg</image:loc>
+      <image:title>Contact Us | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/admissionform</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/admission-share.jpg</image:loc>
+      <image:title>Student Admission Form | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/feepayment</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/fee-share.jpg</image:loc>
+      <image:title>Monthly Fee Payment | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/terms</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/terms-share.jpg</image:loc>
+      <image:title>Terms &amp; Conditions | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://thefretboardsociety.netlify.app/privacypolicy</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+    <image:image>
+      <image:loc>https://thefretboardsociety.netlify.app/images/share/privacy-share.jpg</image:loc>
+      <image:title>Privacy Policy | The Fretboard Society</image:title>
+    </image:image>
+  </url>
+</urlset>

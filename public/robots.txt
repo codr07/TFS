@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+Disallow: /tfscontrol
+Disallow: /tfscontrol/
+Disallow: /tfs-control
+Disallow: /tfs-control/
+Disallow: /tfs-students
+Disallow: /tfs-students/
+Disallow: /login
+
+Sitemap: https://thefretboardsociety.netlify.app/sitemap.xml
